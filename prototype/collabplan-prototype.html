@@ -1,0 +1,1138 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>CollabPlan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap">
+<style>
+/* Layout: app shell, sidebar on desktop and bottom tab bar on phone; segmented story rings show each collaboration's progress */
+:root{
+  --paper:#F5F4F9; --surface:#FFFFFF; --ink:#1C1930; --muted:#625E76; --line:#E4E1EC; --line-strong:#CDC8DA; --tint:#ECE8F6;
+  --accent:#C8195A; --accent-ink:#FFFFFF;
+  --ok:#16794F; --ok-bg:#E1F2E9; --warn:#965800; --warn-bg:#FBEED6; --bad:#B42B23; --bad-bg:#FBE3E0; --idle:#5B5770; --idle-bg:#ECEAF2;
+  --c1:#C2457A; --c2:#8A5526; --c3:#2C63CF; --c4:#2A7F6C; --c5:#7A4FD0; --c6:#B86F05;
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#14121C; --surface:#1D1A28; --ink:#EEEAF6; --muted:#A6A1B9; --line:#2E2A3C; --line-strong:#454056; --tint:#292439;
+    --accent:#F2558F; --accent-ink:#22060F;
+    --ok:#4CCB92; --ok-bg:#163126; --warn:#F2AE45; --warn-bg:#352812; --bad:#F27A6E; --bad-bg:#3A1A18; --idle:#B6B1C8; --idle-bg:#2A2638;
+    --c1:#E77AA6; --c2:#D09A68; --c3:#79A2F2; --c4:#5DC0A8; --c5:#AC8DF2; --c6:#EBAA4A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#14121C; --surface:#1D1A28; --ink:#EEEAF6; --muted:#A6A1B9; --line:#2E2A3C; --line-strong:#454056; --tint:#292439;
+  --accent:#F2558F; --accent-ink:#22060F;
+  --ok:#4CCB92; --ok-bg:#163126; --warn:#F2AE45; --warn-bg:#352812; --bad:#F27A6E; --bad-bg:#3A1A18; --idle:#B6B1C8; --idle-bg:#2A2638;
+  --c1:#E77AA6; --c2:#D09A68; --c3:#79A2F2; --c4:#5DC0A8; --c5:#AC8DF2; --c6:#EBAA4A;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.25rem);font-weight:750;line-height:1.1}
+h2{font-size:1.15rem;font-weight:700}
+h3{font-size:1rem;font-weight:650}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Shell */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;height:100dvh;display:flex;flex-direction:column;gap:24px;padding:24px 16px;border-right:1px solid var(--line);background:var(--surface)}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:1.25rem;letter-spacing:-.02em;padding:0 8px}
+.logo svg{flex:none}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;cursor:pointer;text-align:left;color:var(--muted);font-weight:550}
+.nav button:hover{background:var(--tint);color:var(--ink)}
+.nav button[aria-current="page"]{background:var(--tint);color:var(--ink);font-weight:650}
+.nav svg{width:20px;height:20px;flex:none}
+.side .btn{width:100%;justify-content:center}
+.side-foot{margin-top:auto;font-size:.8rem;color:var(--muted);padding:0 8px;display:flex;flex-direction:column;gap:6px}
+
+.main{min-width:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+@media (min-width:900px){.wrap{padding-inline:24px}}
+
+.tabbar{display:none}
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .main{padding-block:20px 110px}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;justify-content:space-around;align-items:center;background:var(--surface);border-top:1px solid var(--line);padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--muted);font-size:.68rem;font-weight:600;padding:6px 2px;cursor:pointer;min-width:50px}
+  .tabbar button[aria-current="page"]{color:var(--ink)}
+  .tabbar svg{width:22px;height:22px}
+  .tabbar .plus{width:48px;height:48px;border-radius:50%;background:var(--accent);color:var(--accent-ink);justify-content:center;min-width:0;padding:0}
+  .tabbar .plus svg{width:24px;height:24px}
+}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;border-radius:999px;padding:9px 16px;font-weight:650;cursor:pointer;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
+.btn:hover{filter:brightness(1.06)}
+.btn.quiet{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
+.btn.quiet:hover{background:var(--tint);filter:none}
+.btn.sm{padding:5px 12px;font-size:.85rem}
+.linkbtn{border:0;background:none;padding:0;color:var(--ink);font-weight:650;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
+.linkbtn:hover{text-decoration-color:currentColor}
+
+/* Page head */
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.head .kicker{color:var(--muted);font-weight:550;margin-bottom:6px}
+.head-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Panels */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.panel-head .sub{color:var(--muted);font-size:.88rem}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:960px){.cols{grid-template-columns:minmax(0,1fr)}}
+.empty{color:var(--muted);padding:8px 0}
+
+/* Story rings: signature element */
+.rings{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.ring-btn{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;width:92px;border:0;background:none;cursor:pointer;padding:4px;border-radius:12px}
+.ring-btn:hover .ring .mono{filter:brightness(1.05)}
+.ring-btn .rname{font-weight:650;font-size:.85rem;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ring-btn .rmeta{font-size:.75rem;color:var(--muted);margin-top:-6px}
+.ring{position:relative;display:inline-grid;place-items:center;flex:none}
+.ring>svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .mono{width:calc(100% - 14px);height:calc(100% - 14px);border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c);font-family:var(--f-display);font-weight:800;letter-spacing:-.02em}
+.ring.add .mono{background:var(--tint);color:var(--muted)}
+.ring.add{border:2px dashed var(--line-strong);border-radius:50%}
+
+/* Segmented progress (story bars) */
+.segs{display:flex;gap:3px}
+.segs span{flex:1;height:4px;border-radius:2px;background:var(--line-strong)}
+.segs span.on{background:var(--c)}
+
+/* Items */
+.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0;padding-top:2px}
+.item input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
+.item-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:3px;font-size:.85rem}
+.item-when{font-weight:650;font-variant-numeric:tabular-nums}
+.item .phase{color:var(--muted)}
+.item p{color:var(--ink);max-width:62ch}
+.item.is-done p{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line-strong)}
+@media (max-width:560px){.item{grid-template-columns:auto minmax(0,1fr)}.item>.btn{grid-column:2;justify-self:start}}
+.items.narrow .item{grid-template-columns:auto minmax(0,1fr)}
+.items.narrow .item>.btn{grid-column:2;justify-self:start}
+.badge{display:inline-flex;align-items:center;gap:6px;font-weight:650;font-size:.8rem;padding:2px 9px 2px 7px;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c)}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+
+.pill{display:inline-flex;align-items:center;font-size:.8rem;font-weight:650;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.pill.paid{background:var(--ok-bg);color:var(--ok)}
+.pill.partial{background:var(--warn-bg);color:var(--warn)}
+.pill.unpaid{background:var(--idle-bg);color:var(--idle)}
+.pill.late{background:var(--bad-bg);color:var(--bad)}
+
+/* Reminders */
+.days{display:flex;flex-direction:column;gap:16px}
+.day-group h3{font-size:.9rem;color:var(--muted);font-family:var(--f-body);font-weight:650;margin-bottom:6px}
+.rem{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:6px 0;font-size:.92rem}
+.rem time{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.rem .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:1px}
+.rem.k-late,.rem.k-pay{font-weight:600}
+.rem.k-late span{color:var(--bad)}
+
+/* Money */
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.money div{display:flex;flex-direction:column;gap:2px}
+.money dt{font-size:.82rem;color:var(--muted)}
+.money dd{margin:0;font-family:var(--f-display);font-weight:750;font-size:1.2rem;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.money dd.bad{color:var(--bad)}
+.money dd.ok{color:var(--ok)}
+@media (max-width:420px){.money dd{font-size:1.1rem}}
+.paybar{height:8px;border-radius:4px;background:var(--tint);overflow:hidden}
+.paybar span{display:block;height:100%;background:var(--c,var(--ok));border-radius:4px}
+.att{display:flex;flex-direction:column}
+.att li{list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.att li:first-child{border-top:0}
+.att ul{margin:0;padding:0}
+
+/* Collab cards */
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.chip-btn{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:600;font-size:.88rem;cursor:pointer;color:var(--muted)}
+.chip-btn[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;text-align:left;cursor:pointer;min-width:0}
+.card:hover{border-color:var(--line-strong)}
+.card-id{display:flex;gap:12px;align-items:center}
+.card-id h3{font-size:1.1rem}
+.card-id p,.card .meta{color:var(--muted);font-size:.86rem}
+.card-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto;font-size:.86rem}
+
+/* Detail */
+.back{align-self:flex-start}
+.dhead{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.dhead .dt{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dhead .meta{color:var(--muted)}
+.dhead .tags{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 24px;margin:0}
+.facts div{min-width:0}
+.facts dt{font-size:.82rem;color:var(--muted);margin-bottom:2px}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.deliv{display:flex;gap:8px;flex-wrap:wrap}
+.deliv span{background:var(--tint);border-radius:8px;padding:4px 10px;font-weight:600;font-size:.88rem}
+
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.timeline li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;position:relative;padding-bottom:18px}
+.timeline li:last-child{padding-bottom:0}
+.timeline li::before{content:"";position:absolute;left:10px;top:22px;bottom:0;width:2px;background:var(--line)}
+.timeline li:last-child::before{display:none}
+.timeline .node{width:22px;height:22px;border-radius:50%;border:2px solid var(--c);background:var(--surface);display:grid;place-items:center;font-size:.7rem;font-weight:800;color:var(--c);font-family:var(--f-display)}
+.timeline .node.done{background:var(--c);color:var(--surface)}
+.timeline h3{font-size:.98rem}
+.timeline .tmeta{color:var(--muted);font-size:.86rem}
+.timeline p{margin-top:2px;max-width:62ch}
+
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.checks label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.checks input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.goals{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:4px}
+.note{font-size:.85rem;color:var(--muted);max-width:70ch}
+
+.paygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.hist li:first-child{border-top:0}
+.hist .amt{font-weight:700;font-variant-numeric:tabular-nums}
+.payform{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px;align-items:end}
+@media (max-width:640px){.payform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.payform .wide{grid-column:1/-1}}
+.msg{white-space:pre-wrap;font-family:var(--f-body);background:var(--tint);border-radius:12px;padding:14px;margin:0;font-size:.92rem;user-select:all;overflow-wrap:anywhere}
+
+/* Fields */
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label,.field .lbl{font-size:.84rem;font-weight:600;color:var(--muted)}
+.field input,.field select,.field textarea{width:100%;padding:9px 11px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);min-width:0}
+.field textarea{resize:vertical;min-height:70px}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.err{color:var(--bad);font-weight:600;font-size:.9rem}
+
+/* Agenda */
+.agenda{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media (max-width:1000px){.agenda{grid-template-columns:minmax(0,1fr)}}
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.monthbar h2{font-size:1.3rem}
+.monthbar .navs{display:flex;gap:6px}
+.iconbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);display:grid;place-items:center;cursor:pointer}
+.iconbtn:hover{background:var(--tint)}
+.iconbtn svg{width:18px;height:18px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);border-radius:12px;overflow:hidden}
+.grid .dow{font-size:.78rem;color:var(--muted);font-weight:650;padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--paper);text-transform:capitalize}
+.cell{min-height:104px;padding:6px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0}
+.cell.out{background:var(--paper);cursor:default}
+.cell:not(.out):hover{background:var(--tint)}
+.cell .dn{font-weight:650;font-size:.85rem;font-variant-numeric:tabular-nums;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
+.cell.today .dn{background:var(--accent);color:var(--accent-ink)}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.cell .evs{display:flex;flex-direction:column;gap:3px;min-width:0}
+.chip{display:block;font-size:.74rem;font-weight:600;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.done{opacity:.55;text-decoration:line-through}
+.chip.money{background:var(--warn-bg);color:var(--warn)}
+.more{font-size:.72rem;color:var(--muted);font-weight:600}
+@media (max-width:640px){
+  .cell{min-height:58px;padding:4px;align-items:center}
+  .cell .evs{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px}
+  .chip{font-size:0;width:7px;height:7px;padding:0;border-radius:50%;background:var(--c)}
+  .chip.money{background:var(--warn)}
+  .more{display:none}
+  .grid .dow{padding:6px 2px;text-align:center}
+}
+
+/* Finances */
+.fin-row{display:grid;grid-template-columns:minmax(140px,1.2fr) minmax(120px,2fr) auto;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.fin-row:first-of-type{border-top:0}
+.fin-row .who{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fin-row .figs{font-size:.86rem;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.fin-row{grid-template-columns:minmax(0,1fr) auto}.fin-row .barcell{grid-column:1/-1;grid-row:2}}
+.stats4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.stats4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat dt{font-size:.84rem;color:var(--muted)}
+.stat dd{margin:4px 0 0;font-family:var(--f-display);font-weight:750;font-size:1.5rem;font-variant-numeric:tabular-nums}
+
+/* Sheet */
+.overlay{position:fixed;inset:0;background:rgba(20,16,32,.45);z-index:40;display:flex;justify-content:flex-end}
+.sheet{background:var(--surface);width:min(560px,100%);height:100%;overflow-y:auto;padding-top:calc(24px + env(safe-area-inset-top,0px));padding-bottom:calc(32px + env(safe-area-inset-bottom,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px;animation:slide .22s ease-out}
+@keyframes slide{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sheet-head p{color:var(--muted);margin-top:4px}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.fgrid .full{grid-column:1/-1}
+.fgrid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:460px){.fgrid{grid-template-columns:minmax(0,1fr)}.fgrid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{font-family:var(--f-display);font-weight:700;font-size:1rem;margin-bottom:10px;padding:0}
+.checkrow{display:flex;gap:14px;flex-wrap:wrap}
+.checkrow label{display:flex;align-items:center;gap:6px;font-weight:550;color:var(--ink);cursor:pointer}
+.checkrow input{accent-color:var(--accent);width:17px;height:17px}
+.sheet-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding-top:6px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:999px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.18);max-width:calc(100% - 32px);text-align:center}
+@media (max-width:820px){.toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+.demo-note{font-size:.82rem;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* Story time */
+.tbar{display:flex;gap:3px;height:12px}
+.tbar span{border-radius:3px;background:var(--line-strong);min-width:4px}
+.tbar span.on{background:var(--c)}
+.tbar span.miss{background:transparent;border:1.5px dashed var(--bad)}
+.dur{font-size:.78rem;font-weight:650;padding:1px 8px;border-radius:999px;background:var(--tint);color:var(--ink);font-variant-numeric:tabular-nums}
+.commit{display:flex;gap:10px;flex-wrap:wrap}
+.commit .field{width:140px}
+table.data input:disabled{opacity:.4}
+table.data tfoot td{font-weight:700;border-bottom:0;padding-top:10px}
+.ttl{display:flex;flex-direction:column}
+.tt-row{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.tt-row:first-child{border-top:0;padding-top:0}
+.tt-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.86rem;color:var(--muted)}
+.tt-meta{font-size:.84rem;color:var(--muted)}
+
+/* Profile */
+.prof-top{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.avatar{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-display);font-weight:800;font-size:1.7rem;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface));box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--accent);flex:none}
+.nets{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.net{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.net dt{font-size:.84rem;color:var(--muted)}
+.net dd{margin:2px 0 0;font-family:var(--f-display);font-weight:750;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.net dd.eng{font-size:.82rem;color:var(--muted);font-family:var(--f-body);font-weight:500;margin:0}
+.netrow{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.netrow .nlabel{font-weight:650;padding-bottom:9px}
+@media (max-width:460px){.netrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.netrow .nlabel{grid-column:1/-1;padding-bottom:0}}
+.formstack{display:flex;flex-direction:column;gap:20px}
+/* Report */
+.tablewrap{overflow-x:auto}
+table.data{width:100%;border-collapse:collapse;font-size:.9rem;min-width:540px}
+table.data th{text-align:left;font-weight:600;color:var(--muted);font-size:.82rem;padding:8px 6px;border-bottom:1px solid var(--line)}
+table.data td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.data .r{text-align:right}
+table.data input{width:100%;max-width:110px;padding:6px 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);text-align:right;font-variant-numeric:tabular-nums}
+/* Invoice */
+.invoice{background:var(--surface);border:1px solid var(--line-strong);border-radius:4px;padding:clamp(20px,4vw,44px);display:flex;flex-direction:column;gap:28px;max-width:820px;width:100%}
+.inv-top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.inv-top h2{font-size:1.9rem;font-weight:800}
+.inv-parties{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media (max-width:560px){.inv-parties{grid-template-columns:minmax(0,1fr)}}
+.inv-parties h3{font-size:.84rem;color:var(--muted);font-family:var(--f-body);font-weight:600;margin-bottom:4px}
+.inv-parties p{line-height:1.6;overflow-wrap:anywhere}
+table.inv{width:100%;border-collapse:collapse;min-width:480px;font-variant-numeric:tabular-nums}
+table.inv th{text-align:left;font-size:.82rem;color:var(--muted);font-weight:600;padding:10px 8px;border-bottom:2px solid var(--ink)}
+table.inv td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.inv .r{text-align:right;white-space:nowrap}
+@media (max-width:560px){table.inv{min-width:0}table.inv th:nth-child(2),table.inv td:nth-child(2),table.inv th:nth-child(3),table.inv td:nth-child(3){display:none}}
+.inv-totals{display:grid;grid-template-columns:auto auto;justify-content:end;gap:6px 32px;font-variant-numeric:tabular-nums;margin:0}
+.inv-totals dt{color:var(--muted)}
+.inv-totals dd{margin:0;text-align:right;font-weight:600}
+.inv-totals .grand{font-family:var(--f-display);font-size:1.2rem;font-weight:800;color:var(--ink);padding-top:6px;border-top:1px solid var(--line)}
+.inv-foot{font-size:.86rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:16px}
+.toolbar{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="app">
+  <aside class="side" aria-label="Navigation">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="15 3.85"/><circle cx="14" cy="14" r="6" fill="var(--ink)"/></svg>
+      CollabPlan
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <button class="btn" data-action="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouvelle collaboration</button>
+    <div class="side-foot">
+      <span>Maquette avec des données d'exemple.</span>
+      <button class="linkbtn" data-action="reset">Réinitialiser la démo</button>
+    </div>
+  </aside>
+  <main class="main"><div class="wrap" id="view"></div></main>
+  <nav class="tabbar" id="tabbar" aria-label="Navigation"></nav>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <form class="sheet" id="newform" novalidate aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <div>
+        <h2 id="sheet-title">Nouvelle collaboration</h2>
+        <p>Remplis la fiche. CollabPlan prépare la stratégie et place chaque publication dans ton agenda.</p>
+      </div>
+      <button type="button" class="iconbtn" data-action="close" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <fieldset>
+      <legend>La marque</legend>
+      <div class="fgrid">
+        <div class="field"><label for="f-brand">Nom de la marque</label><input id="f-brand" placeholder="Ex. Noor Skincare" autocomplete="off"></div>
+        <div class="field"><label for="f-cat">Catégorie</label>
+          <select id="f-cat"><option>Cosmétiques</option><option>Mode</option><option>Food & boissons</option><option>Sport</option><option>Voyage</option><option>Tech</option><option>Décoration</option><option>Autre</option></select></div>
+        <div class="field full"><label for="f-contact">Contact</label><input id="f-contact" placeholder="Nom et email de ton contact"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>La campagne</legend>
+      <div class="fgrid">
+        <div class="field"><label for="f-obj">Objectif</label>
+          <select id="f-obj"><option>Ventes</option><option>Notoriété</option><option>Lancement produit</option><option>Événement</option></select></div>
+        <div class="field"><span class="lbl">Plateformes</span>
+          <div class="checkrow" style="padding-top:6px">
+            <label><input type="checkbox" name="plat" value="Instagram" id="f-p-ig" checked>Instagram</label>
+            <label><input type="checkbox" name="plat" value="TikTok" id="f-p-tt">TikTok</label>
+            <label><input type="checkbox" name="plat" value="Facebook" id="f-p-fb">Facebook</label>
+            <label><input type="checkbox" name="plat" value="YouTube" id="f-p-yt">YouTube</label>
+          </div></div>
+        <div class="field"><label for="f-start">Début</label><input type="date" id="f-start"></div>
+        <div class="field"><label for="f-end">Fin</label><input type="date" id="f-end"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Les contenus demandés</legend>
+      <div class="fgrid4">
+        <div class="field"><label for="f-story">Stories</label><input type="number" min="0" max="20" id="f-story" value="3" inputmode="numeric"></div>
+        <div class="field"><label for="f-reel">Reels</label><input type="number" min="0" max="10" id="f-reel" value="1" inputmode="numeric"></div>
+        <div class="field"><label for="f-post">Posts</label><input type="number" min="0" max="10" id="f-post" value="0" inputmode="numeric"></div>
+        <div class="field"><label for="f-tiktok">TikToks</label><input type="number" min="0" max="10" id="f-tiktok" value="0" inputmode="numeric"></div>
+      </div>
+      <div class="fgrid" style="margin-top:14px">
+        <div class="field"><label for="f-smin">Temps de story engagé (minutes)</label><input type="number" min="0" max="60" id="f-smin" value="2" inputmode="numeric"></div>
+        <div class="field"><label for="f-ssec">Secondes</label><input type="number" min="0" max="59" id="f-ssec" value="0" inputmode="numeric"></div>
+        <p class="note full">Ce temps est réparti entre tes stories. Tu pourras ajuster la durée de chaque story dans le planning.</p>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Le brief</legend>
+      <div class="fgrid">
+        <div class="field"><label for="f-code">Code promo</label><input id="f-code" placeholder="Ex. NOOR15" autocomplete="off"></div>
+        <div class="field"><label for="f-link">Lien à partager</label><input id="f-link" placeholder="Ex. noor.com/serum"></div>
+        <div class="field full"><label for="f-tags">Hashtags et mentions</label><input id="f-tags" placeholder="#skincare @noorskincare"></div>
+        <div class="field full"><div class="checkrow"><label><input type="checkbox" id="f-valid" checked>La marque doit valider les vidéos avant publication</label></div></div>
+        <div class="field full"><label for="f-notes">Consignes de la marque</label><textarea id="f-notes" placeholder="Ce qu'il faut montrer, ce qu'il faut éviter…"></textarea></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Le budget</legend>
+      <div class="fgrid">
+        <div class="field"><label for="f-budget">Montant total (DH)</label><input id="f-budget" inputmode="decimal" placeholder="Ex. 7500"></div>
+        <div class="field"><label for="f-paid">Déjà payé (DH)</label><input id="f-paid" inputmode="decimal" placeholder="0"></div>
+        <div class="field"><label for="f-due">Date limite de paiement</label><input type="date" id="f-due"></div>
+      </div>
+      <p class="note" id="f-estimate" style="margin-top:10px"></p>
+    </fieldset>
+
+    <p class="err" id="f-err" role="alert" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn quiet" data-action="close">Annuler</button>
+      <button type="submit" class="btn">Créer et générer la stratégie</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- Dates & formats ---------- */
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const diffDays=(a,b)=>Math.round((parse(b)-parse(a))/86400000);
+const TODAY=iso(new Date());
+const fmtShort=s=>parse(s).toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+const fmtDay=s=>parse(s).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
+const fmtLong=s=>parse(s).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const dh=n=>Math.round(Number(n||0)).toLocaleString("fr-FR")+" DH";
+const nfmt=n=>Math.round(Number(n||0)).toLocaleString("fr-FR");
+const kfmt=n=>{n=Number(n||0);return n>=1000?(n/1000).toLocaleString("fr-FR",{maximumFractionDigits:1})+" k":String(n)};
+const fmtDate=s=>parse(s).toLocaleDateString("fr-FR");
+const tl=(k,n)=>(n>1?{story:"stories",reel:"reels",post:"posts",tiktok:"TikToks"}:{story:"story",reel:"reel",post:"post",tiktok:"TikTok"})[k];
+const fmtDur=t=>{t=Math.max(0,Math.round(Number(t)||0));if(t<60)return t+" s";const m=Math.floor(t/60),r=t%60;return m+" min"+(r?" "+pad(r)+" s":"")};
+function splitTime(total,n){if(n<=0)return[];const base=Math.floor(total/n/5)*5,arr=Array(n).fill(base);let rest=total-base*n,i=0;while(rest>=5){arr[i%n]+=5;rest-=5;i++}arr[0]+=rest;return arr}
+const joinFr=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" et "+a[a.length-1];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const plural=(n,w,p)=>`${n} ${n>1?(p||w+"s"):w}`;
+
+const TYPES={story:{label:"Story",time:"19:00"},reel:{label:"Reel",time:"18:30"},tiktok:{label:"TikTok",time:"20:30"},post:{label:"Post",time:"12:00"}};
+const STATUS={paid:"Payé",partial:"Partiellement payé",unpaid:"Non payé",late:"En retard"};
+
+/* ---------- Strategy generator ---------- */
+function generatePlan(c){
+  const N=Math.max(1,diffDays(c.start,c.end)+1);
+  const at=p=>addDays(c.start,Math.round(p*(N-1)));
+  const B=c.brand, items=[]; let k=0;
+  const add=(type,p,time,phase,idea)=>items.push({id:c.id+"-"+(k++),type,date:at(p),time,phase,idea,done:false});
+
+  const videos=[];
+  ["reel","tiktok","post"].forEach(t=>{for(let i=0;i<(c.deliv[t]||0);i++)videos.push(t)});
+  const vidPos=[0.2,0.55,0.8,0.4,0.95,0.65,0.3,0.9,0.5,0.7];
+  videos.forEach((t,i)=>{
+    const first=i===0;
+    let idea;
+    if(t==="reel") idea=first?`Reel « ma routine avec ${B} » : accroche dans les 2 premières secondes, produit visible dès le début, sous-titres.`:`Deuxième reel : tuto ou 3 astuces avec ${B}, en reprenant les questions reçues en DM.`;
+    else if(t==="tiktok") idea=first?`TikTok « j'ai testé ${B} pendant 7 jours » : format face caméra, réponse aux commentaires ensuite.`:`TikTok en réponse à un commentaire sur ${B} : montre le détail que ta communauté demande.`;
+    else idea=first?`Post carrousel de 5 photos : raconte pourquoi tu as choisi ${B}, dernière photo avec l'offre.`:`Post récap : tes résultats ou tes looks avec ${B}, légende qui invite à commenter.`;
+    add(t,vidPos[i%vidPos.length],TYPES[t].time,first?(c.objective==="Lancement produit"?"Révélation":"Lancement"):"Rappel",idea);
+  });
+
+  const codeTxt=c.code?` avec le code ${c.code}`:"";
+  const slots=[
+    [0.25,"20:00","Conversion",`Montre le produit en main${codeTxt}, ajoute le sticker lien et explique en une phrase pourquoi il te plaît.`],
+    [1,"12:30","Dernière chance",c.code?`Dernier rappel : le code ${c.code} se termine bientôt. Récap des avantages en 3 stories.`:`Dernier rappel de l'offre ${B} en 3 stories, avec le lien.`],
+    [0,"19:00","Teasing",`Déballage du colis ${B} + sondage « Vous devinez ce que c'est ? ».`],
+    [0.6,"19:30","Preuve",`Ton avis honnête après quelques jours d'utilisation, avec un avant/après si possible.`]
+  ];
+  const extraPos=[0.42,0.75,0.12,0.5,0.88,0.33,0.68,0.95,0.05,0.58,0.82,0.2,0.46,0.9,0.36,0.7];
+  for(let i=0;i<(c.deliv.story||0);i++){
+    if(i<slots.length){const s=slots[i];add("story",s[0],s[1],s[2],s[3]);}
+    else{const p=extraPos[(i-slots.length)%extraPos.length];add("story",p,"18:00","Coulisses",`Coulisses : comment ${B} s'intègre dans ta journée + boîte à questions.`);}
+  }
+  items.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const st=items.filter(i=>i.type==="story");
+  const d=c.storyCommit>0?splitTime(c.storyCommit,st.length):st.map(()=>15);
+  st.forEach((it,i)=>it.dur=d[i]);
+  return items;
+}
+const ANGLES={
+  "Ventes":b=>`Faire acheter : le code promo et le lien sont au centre. On répète l'offre plusieurs fois et on crée de l'urgence en fin de campagne.`,
+  "Notoriété":b=>`Faire découvrir ${b} : on mise sur le storytelling et la portée, avec des formats qui se partagent (reels, TikTok).`,
+  "Lancement produit":b=>`Créer de l'attente avant la sortie, révéler le produit le jour J, puis rassurer avec ton avis.`,
+  "Événement":b=>`Annoncer l'événement, le faire vivre en direct en stories, puis remercier et partager les temps forts.`
+};
+const GOALS={
+  "Ventes":["Utilisations du code promo","Clics sur le lien","Réponses en DM sur le produit"],
+  "Notoriété":["Vues des reels et TikToks","Partages et enregistrements","Nouveaux abonnés de la marque"],
+  "Lancement produit":["Vues du contenu de révélation","Réponses au sondage teasing","Clics le jour de la sortie"],
+  "Événement":["Vues des stories en direct","Personnes venues grâce à toi","Mentions reçues après l'événement"]
+};
+function checklist(c){
+  const l=[["mention","Mention « Collaboration commerciale » visible sur chaque contenu"]];
+  if(c.code) l.push(["code",`Code ${c.code} lisible à l'écran`]);
+  if(c.link) l.push(["link","Sticker lien ajouté sur les stories de conversion"]);
+  if(c.validation) l.push(["valid","Vidéos envoyées à la marque pour validation"]);
+  l.push(["stats","Captures des statistiques gardées après chaque publication"],["invoice","Facture envoyée à la marque"],["report","Rapport de fin de campagne envoyé"]);
+  return l;
+}
+function caption(c){
+  return [`Collaboration commerciale avec ${c.brand}`,c.code?`Code promo : ${c.code}`:"",c.link?`Lien : ${c.link}`:"",c.hashtags||""].filter(Boolean).join("\n");
+}
+
+/* ---------- Money & status ---------- */
+function payInfo(c){
+  const paid=c.payments.reduce((s,p)=>s+Number(p.amount||0),0);
+  const rest=Math.max(0,c.budget-paid);
+  let st;
+  if(c.budget>0&&rest===0) st="paid";
+  else if(c.due&&c.due<TODAY) st="late";
+  else if(paid>0) st="partial";
+  else st="unpaid";
+  return {paid,rest,st};
+}
+const phaseOf=c=>c.start>TODAY?"upcoming":c.end<TODAY?"done":"active";
+const doneCount=c=>c.items.filter(i=>i.done).length;
+const initials=b=>b.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const relance=c=>{const p=payInfo(c);const first=(c.contact||"").split(/[ ,]/)[0];
+  return `Bonjour${first?" "+first:""},\n\nJ'espère que vous allez bien. Je reviens vers vous au sujet du paiement de notre collaboration ${c.brand}. Il reste ${dh(p.rest)} à régler${c.due?` (échéance du ${fmtLong(c.due)})`:""}.\n\nPouvez-vous me confirmer la date du virement ?\n\nMerci beaucoup et belle journée !`;};
+
+/* ---------- Sample data ---------- */
+function sample(){
+  const o=n=>addDays(TODAY,n);
+  const list=[
+    {brand:"Belle Peau",category:"Cosmétiques",color:1,platforms:["Instagram"],objective:"Ventes",start:o(-2),end:o(10),deliv:{story:4,reel:1,post:0,tiktok:0},storyCommit:120,code:"BELLE15",link:"bellepeau.ma/serum",hashtags:"#skincare #routinedusoir @bellepeau",validation:true,budget:8000,payments:[{date:o(-6),amount:3000,note:"Acompte"}],due:o(20),contact:"Sarah Benali, sarah@bellepeau.ma",notes:"Montrer la texture en gros plan. Ne pas parler du prix barré."},
+    {brand:"Café Atlas",category:"Food & boissons",color:2,platforms:["TikTok","Instagram","Facebook"],objective:"Notoriété",start:o(-4),end:o(5),deliv:{story:3,reel:0,post:0,tiktok:1},storyCommit:90,code:"ATLAS10",link:"cafeatlas.ma",hashtags:"#café #coffeelover @cafeatlas",validation:false,budget:4500,payments:[{date:o(-12),amount:2000,note:"Acompte"},{date:o(-1),amount:2500,note:"Solde"}],due:o(0),contact:"Karim, hello@cafeatlas.ma",notes:"Filmer la préparation du café le matin, lumière naturelle."},
+    {brand:"FitLab",category:"Sport",color:3,platforms:["Instagram","TikTok"],objective:"Lancement produit",start:o(8),end:o(22),deliv:{story:6,reel:2,post:0,tiktok:0},storyCommit:180,code:"FITLAB20",link:"fitlab.app",hashtags:"#fitness #motivation @fitlab",validation:true,budget:12000,payments:[],due:o(30),contact:"Yanis, partenariats@fitlab.app",notes:"Embargo : rien avant la date de début. Montrer l'appli sur téléphone."},
+    {brand:"Maison Lina",category:"Décoration",color:4,platforms:["Instagram"],objective:"Notoriété",start:o(-30),end:o(-12),deliv:{story:3,reel:0,post:2,tiktok:0},storyCommit:60,code:"",link:"maisonlina.ma",hashtags:"#déco #homedecor @maisonlina",validation:false,budget:6000,payments:[{date:o(-32),amount:2000,note:"Acompte"}],due:o(-5),contact:"Léa Martin, lea@maisonlina.ma",notes:"Montrer le salon en lumière du soir, ambiance chaleureuse."}
+  ];
+  const out=list.map((c,i)=>{c.id="c"+(i+1);c.checks={};c.items=generatePlan(c);c.items.forEach(it=>{if(it.date<TODAY)it.done=true});return c});
+  out[3].checks={mention:true,stats:true,invoice:true};
+  out[1].checks={mention:true,code:true,link:true};
+  const base={story:5200,reel:24000,tiktok:31000,post:8800};
+  out.forEach((c,ci)=>c.items.forEach((it,i)=>{if(it.done){const f=0.8+((ci*7+i*13)%9)/20;const v=Math.round(base[it.type]*f/10)*10;const rate=it.type==="story"?0.05:it.type==="post"?0.045:0.07;it.stats={views:v,inter:Math.round(v*rate),clicks:it.type==="story"?Math.round(v*0.03):Math.round(v*0.006)}}}));
+  out[0].codeUses=23;out[1].codeUses=64;
+  out[0].items.filter(i=>i.type==="story"&&i.done).forEach(it=>it.actual=it.dur);
+  out[1].items.filter(i=>i.type==="story"&&i.done).forEach((it,i)=>it.actual=[35,30][i]??it.dur);
+  out[3].items.filter(i=>i.type==="story").forEach((it,i)=>it.actual=[15,20,20][i]??it.dur);
+  const yr=TODAY.slice(0,4);
+  out[3].invoiceNo=`FAC-${yr}-001`;out[3].invoiceDate=addDays(out[3].end,1);out[3].invoiceSent=out[3].invoiceDate;out[3].vat=false;
+  out[1].invoiceNo=`FAC-${yr}-002`;out[1].invoiceDate=addDays(TODAY,-8);out[1].invoiceSent=out[1].invoiceDate;out[1].vat=false;out[1].checks.invoice=true;
+  if(!out.some(c=>c.items.some(i=>i.date===TODAY))){
+    const it=out[0].items.find(i=>i.date>TODAY&&i.type==="story"); if(it){it.date=TODAY;it.time="19:00";out[0].items.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));}
+  }
+  return out;
+}
+
+/* ---------- State ---------- */
+const STORE="collabplan-demo-v3";
+const PSTORE="collabplan-profile-v1";
+const NETS=["Instagram","TikTok","Facebook","YouTube"];
+const DEFAULT_PROFILE={name:"Salma Idrissi",handle:"@salma.lifestyle",niche:"Beauté, lifestyle et food",city:"Casablanca",email:"contact@salmalifestyle.ma",phone:"+212 6 12 34 56 78",
+  networks:{Instagram:{followers:48200,eng:4.1},TikTok:{followers:31500,eng:6.3},Facebook:{followers:12800,eng:1.9},YouTube:{followers:0,eng:0}},
+  rates:{story:800,reel:3000,post:2000,tiktok:2500},
+  legal:"Salma Idrissi, auto-entrepreneur",ice:"001234567000089",address:"25 rue des Orangers, 20250 Casablanca",rib:"007 780 0001234567890123 45",vat:false};
+function loadProfile(){try{const r=localStorage.getItem(PSTORE);if(r){const p=JSON.parse(r);if(p&&p.networks&&p.rates)return p}}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_PROFILE))}
+function saveProfile(){try{localStorage.setItem(PSTORE,JSON.stringify(state.profile))}catch(e){}}
+const state={collabs:[],view:"aujourdhui",detail:null,tab:"resume",month:TODAY.slice(0,7),day:TODAY,filter:"all",openNext:null};
+function load(){try{const raw=localStorage.getItem(STORE);if(raw){const d=JSON.parse(raw);if(Array.isArray(d)&&d.length)return d;}}catch(e){}return sample();}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(state.collabs))}catch(e){}}
+state.collabs=load();
+state.profile=loadProfile();
+const byId=id=>state.collabs.find(c=>c.id===id);
+
+/* ---------- Reminders ---------- */
+function reminders(from,to){
+  const out=[];
+  state.collabs.forEach(c=>{
+    const push=(date,time,kind,text,it)=>{if(date>=from&&date<=to)out.push({date,time,kind,text,c,it})};
+    c.items.forEach(it=>{
+      const L=TYPES[it.type].label;
+      if(!it.done){
+        if(it.type!=="story") push(addDays(it.date,-2),"10:00","prep",`Préparer : ${L} ${c.brand} (tournage et montage)`,it);
+        if(c.validation&&it.type!=="story") push(addDays(it.date,-1),"11:00","valid",`Envoyer à ${c.brand} pour validation : ${L} du ${fmtShort(it.date)}`,it);
+        push(it.date,it.time,"pub",`Publier : ${L} ${c.brand}${it.type==="story"&&it.dur?` (${fmtDur(it.dur)})`:""}`,it);
+      } else push(addDays(it.date,3),"10:00","stats",`Noter les stats : ${L} ${c.brand} du ${fmtShort(it.date)}`,it);
+    });
+    if(!c.checks.report&&c.items.length&&c.items.every(i=>i.done)){const rd=addDays(c.end,2);push(rd<TODAY?TODAY:rd,"10:00","report",`Envoyer le rapport de fin de campagne à ${c.brand}`)}
+    const p=payInfo(c);
+    if(p.rest>0&&c.due){
+      if(p.st==="late") push(TODAY,"09:00","late",`Relancer ${c.brand} : ${dh(p.rest)} en retard depuis le ${fmtShort(c.due)}`);
+      else push(c.due,"09:00","pay",`Paiement attendu de ${c.brand} : ${dh(p.rest)}`);
+    }
+  });
+  return out.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+}
+
+/* ---------- Pieces ---------- */
+function ring(c,size){
+  const n=Math.max(1,c.items.length),cx=size/2,r=size/2-2.5,C=2*Math.PI*r,gap=n>1?Math.min(5,C/n*0.3):0,seg=C/n-gap;
+  let arcs="";
+  (c.items.length?c.items:[{done:false}]).forEach((it,i)=>{
+    arcs+=`<circle cx="${cx}" cy="${cx}" r="${r.toFixed(2)}" fill="none" stroke="${it.done?`var(--c${c.color})`:"var(--line-strong)"}" stroke-width="3" stroke-dasharray="${seg.toFixed(2)} ${(C-seg).toFixed(2)}" stroke-dashoffset="${(-(i*C/n)-gap/2).toFixed(2)}"/>`;
+  });
+  return `<span class="ring" style="--c:var(--c${c.color});width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${arcs}</svg><span class="mono" style="font-size:${Math.round(size*0.27)}px">${esc(initials(c.brand))}</span></span>`;
+}
+const segs=c=>`<div class="segs" style="--c:var(--c${c.color})" aria-label="${doneCount(c)} sur ${c.items.length} publiés">${c.items.map(i=>`<span class="${i.done?"on":""}"></span>`).join("")}</div>`;
+const pill=st=>`<span class="pill ${st}">${STATUS[st]}</span>`;
+function itemRow(c,it,o={}){
+  return `<li class="item ${it.done?"is-done":""}">
+    <input type="checkbox" id="chk-${it.id}" data-toggle="${c.id}|${it.id}" ${it.done?"checked":""} aria-label="Marquer ${TYPES[it.type].label} ${esc(c.brand)} comme publié">
+    <div><div class="item-top">
+      <span class="badge" style="--c:var(--c${c.color})">${TYPES[it.type].label}</span>
+      <span class="item-when">${o.date?fmtDay(it.date)+", ":""}${it.time.replace(":"," h ")}</span>${it.type==="story"&&it.dur?`<span class="dur">${fmtDur(effDur(it))}</span>`:""}
+      ${o.brand?`<button class="linkbtn" data-action="open" data-c="${c.id}">${esc(c.brand)}</button>`:""}
+      <span class="phase">${esc(it.phase)}</span></div>
+      <p>${esc(it.idea)}</p></div>
+    <button class="btn quiet sm" data-action="caption" data-c="${c.id}">Copier la légende</button>
+  </li>`;
+}
+const icons={
+  aujourdhui:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  agenda:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  collaborations:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="4.5"/><circle cx="16" cy="15" r="4.5"/></svg>',
+  finances:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"/><path d="M4 7V6a2 2 0 0 1 2-2h10v3"/><circle cx="16" cy="13.5" r="1.3" fill="currentColor"/></svg>',
+  profil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+};
+const VIEWS=[["aujourdhui","Aujourd'hui"],["agenda","Agenda"],["collaborations","Collaborations"],["finances","Finances"],["profil","Profil"]];
+function renderNav(){
+  document.getElementById("nav").innerHTML=VIEWS.map(([k,l])=>`<button data-go="${k}" ${state.view===k?'aria-current="page"':""}>${icons[k]}${l}</button>`).join("");
+  const tb=VIEWS.map(([k,l])=>`<button data-go="${k}" ${state.view===k?'aria-current="page"':""}>${icons[k]}<span>${k==="collaborations"?"Collabs":l}</span></button>`);
+  tb.splice(2,0,`<button class="plus" data-action="new" aria-label="Nouvelle collaboration">${icons.plus}</button>`);
+  document.getElementById("tabbar").innerHTML=tb.join("");
+}
+
+/* ---------- Views ---------- */
+function vToday(){
+  const todayItems=[];state.collabs.forEach(c=>c.items.forEach(it=>{if(it.date===TODAY)todayItems.push([c,it])}));
+  todayItems.sort((a,b)=>a[1].time.localeCompare(b[1].time));
+  const left=todayItems.filter(x=>!x[1].done).length;
+  const rems=reminders(addDays(TODAY,1),addDays(TODAY,7));
+  const todayRems=reminders(TODAY,TODAY).filter(r=>r.kind!=="pub");
+  const groups={};rems.forEach(r=>(groups[r.date]=groups[r.date]||[]).push(r));
+  const active=state.collabs.filter(c=>phaseOf(c)!=="done").sort((a,b)=>a.start.localeCompare(b.start));
+  const month=TODAY.slice(0,7);
+  let inMonth=0,pending=0,late=0;
+  state.collabs.forEach(c=>{c.payments.forEach(p=>{if(p.date.slice(0,7)===month)inMonth+=Number(p.amount)});const p=payInfo(c);if(p.st==="late")late+=p.rest;else pending+=p.rest;});
+  const att=state.collabs.map(c=>[c,payInfo(c)]).filter(([c,p])=>p.rest>0).sort((a,b)=>(a[1].st==="late"?-1:0)-(b[1].st==="late"?-1:0)||(a[0].due||"").localeCompare(b[0].due||""));
+  const headline=todayItems.length===0?"Rien à publier aujourd'hui":left===0?"Tout est publié pour aujourd'hui":`${plural(left,"publication")} à faire aujourd'hui`;
+  const remRow=r=>`<div class="rem k-${r.kind}" style="--c:var(--c${r.c.color})"><time>${r.time.replace(":"," h ")}</time><span><span class="dot"></span>${esc(r.text)}</span></div>`;
+  return `
+  <div class="head"><div><p class="kicker">${cap(fmtLong(TODAY))}</p><h1>${headline}</h1></div>
+    <div class="head-actions"><button class="btn" data-action="new">${icons.plus.replace("<svg",'<svg width="16" height="16"')}Nouvelle collaboration</button></div></div>
+
+  <section class="panel" aria-labelledby="h-rings">
+    <div class="panel-head"><h2 id="h-rings">Tes collaborations en cours</h2><span class="sub">Chaque trait de l'anneau est une publication</span></div>
+    <div class="rings">
+      ${active.map(c=>`<button class="ring-btn" data-action="open" data-c="${c.id}">${ring(c,72)}<span class="rname">${esc(c.brand)}</span><span class="rmeta">${phaseOf(c)==="upcoming"?"Dès le "+fmtShort(c.start):`${doneCount(c)}/${c.items.length} publiés`}</span></button>`).join("")}
+      <button class="ring-btn" data-action="new"><span class="ring add" style="width:72px;height:72px"><span class="mono" style="width:100%;height:100%">${icons.plus.replace("<svg",'<svg width="22" height="22"')}</span></span><span class="rname">Ajouter</span></button>
+    </div>
+  </section>
+
+  <div class="cols">
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <section class="panel" aria-labelledby="h-pub">
+        <div class="panel-head"><h2 id="h-pub">À publier aujourd'hui</h2><span class="sub">Coche quand c'est en ligne</span></div>
+        ${todayItems.length?`<ul class="items">${todayItems.map(([c,it])=>itemRow(c,it,{brand:true})).join("")}</ul>`:`<p class="empty">Aucune publication prévue. Profite pour préparer les contenus des prochains jours.</p>`}
+        ${todayRems.length?`<div>${todayRems.map(remRow).join("")}</div>`:""}
+      </section>
+      <section class="panel" aria-labelledby="h-week">
+        <div class="panel-head"><h2 id="h-week">Rappels des 7 prochains jours</h2><button class="linkbtn" data-go="agenda">Voir l'agenda</button></div>
+        ${Object.keys(groups).length?`<div class="days">${Object.entries(groups).map(([d,rs])=>`<div class="day-group"><h3>${d===addDays(TODAY,1)?"Demain":cap(fmtLong(d))}</h3>${rs.map(remRow).join("")}</div>`).join("")}</div>`:`<p class="empty">Aucun rappel cette semaine.</p>`}
+      </section>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+    <section class="panel" aria-labelledby="h-money">
+      <div class="panel-head"><h2 id="h-money">Ton argent</h2><button class="linkbtn" data-go="finances">Détails</button></div>
+      <dl class="money" style="margin:0">
+        <div><dt>Reçu ce mois-ci</dt><dd class="ok">${dh(inMonth)}</dd></div>
+        <div><dt>En attente</dt><dd>${dh(pending)}</dd></div>
+        <div><dt>En retard</dt><dd class="${late?"bad":""}">${dh(late)}</dd></div>
+      </dl>
+      <div class="att"><ul>${att.map(([c,p])=>`<li><span><button class="linkbtn" data-action="open" data-c="${c.id}" data-tab="paiements">${esc(c.brand)}</button><br><span class="num" style="color:var(--muted);font-size:.86rem">${dh(p.rest)} à recevoir${c.due?" avant le "+fmtShort(c.due):""}</span></span>${pill(p.st)}</li>`).join("")||'<li class="empty">Tout est payé.</li>'}</ul></div>
+    </section>
+    ${storyOverview()}</div>
+  </div>
+  <p class="demo-note">Maquette avec des données d'exemple. Tes ajouts restent dans ce navigateur. <button class="linkbtn" data-action="reset">Réinitialiser la démo</button></p>`;
+}
+
+function vAgenda(){
+  const [y,m]=state.month.split("-").map(Number);
+  const first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7;
+  const map={};state.collabs.forEach(c=>c.items.forEach(it=>(map[it.date]=map[it.date]||[]).push({c,it})));
+  const dues={};state.collabs.forEach(c=>{const p=payInfo(c);if(p.rest>0&&c.due)(dues[c.due]=dues[c.due]||[]).push({c,p})});
+  const dows=["lun.","mar.","mer.","jeu.","ven.","sam.","dim."];
+  let cells="";
+  for(let i=0;i<off;i++)cells+=`<div class="cell out" aria-hidden="true"></div>`;
+  for(let d=1;d<=days;d++){
+    const ds=`${y}-${pad(m)}-${pad(d)}`;const evs=(map[ds]||[]).sort((a,b)=>a.it.time.localeCompare(b.it.time));const du=dues[ds]||[];
+    const chips=evs.slice(0,3).map(e=>`<span class="chip ${e.it.done?"done":""}" style="--c:var(--c${e.c.color})">${e.it.time.slice(0,2)}h ${TYPES[e.it.type].label} ${esc(e.c.brand)}</span>`).join("")+du.map(x=>`<span class="chip money">${dh(x.p.rest)} ${esc(x.c.brand)}</span>`).join("");
+    const label=`${fmtLong(ds)}, ${plural(evs.length,"publication")}${du.length?", paiement attendu":""}`;
+    cells+=`<button class="cell ${ds===TODAY?"today":""} ${ds===state.day?"sel":""}" data-day="${ds}" aria-label="${label}"><span class="dn">${d}</span><span class="evs">${chips}${evs.length>3?`<span class="more">+${evs.length-3}</span>`:""}</span></button>`;
+  }
+  const tail=(7-((off+days)%7))%7;for(let i=0;i<tail;i++)cells+=`<div class="cell out" aria-hidden="true"></div>`;
+  const dayItems=(map[state.day]||[]).sort((a,b)=>a.it.time.localeCompare(b.it.time));
+  const dayRems=reminders(state.day,state.day).filter(r=>r.kind!=="pub");
+  const monthName=cap(first.toLocaleDateString("fr-FR",{month:"long",year:"numeric"}));
+  return `
+  <div class="head"><div><p class="kicker">Agenda</p><h1>Ton planning de publications</h1></div>
+    <div class="head-actions"><button class="btn quiet" data-action="today">Aujourd'hui</button><button class="btn" data-action="new">Nouvelle collaboration</button></div></div>
+  <div class="agenda">
+    <section class="panel" aria-label="Calendrier">
+      <div class="monthbar"><h2>${monthName}</h2><div class="navs">
+        <button class="iconbtn" data-action="month" data-d="-1" aria-label="Mois précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="iconbtn" data-action="month" data-d="1" aria-label="Mois suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+      <div class="grid">${dows.map(d=>`<div class="dow">${d}</div>`).join("")}${cells}</div>
+    </section>
+    <section class="panel" aria-labelledby="h-day">
+      <div class="panel-head"><h2 id="h-day">${state.day===TODAY?"Aujourd'hui":cap(fmtLong(state.day))}</h2></div>
+      ${dayItems.length?`<ul class="items narrow">${dayItems.map(e=>itemRow(e.c,e.it,{brand:true})).join("")}</ul>`:`<p class="empty">Aucune publication ce jour-là.</p>`}
+      ${dayRems.length?`<div><h3 style="margin-bottom:6px">Rappels</h3>${dayRems.map(r=>`<div class="rem k-${r.kind}" style="--c:var(--c${r.c.color})"><time>${r.time.replace(":"," h ")}</time><span><span class="dot"></span>${esc(r.text)}</span></div>`).join("")}</div>`:""}
+    </section>
+  </div>`;
+}
+
+function vCollabs(){
+  if(state.detail&&byId(state.detail))return vDetail(byId(state.detail));
+  const f=state.filter;
+  const list=state.collabs.filter(c=>f==="all"||phaseOf(c)===f).sort((a,b)=>a.start.localeCompare(b.start));
+  const F=[["all","Toutes"],["active","En cours"],["upcoming","À venir"],["done","Terminées"]];
+  return `
+  <div class="head"><div><p class="kicker">Collaborations</p><h1>${plural(state.collabs.length,"collaboration")}</h1></div>
+    <div class="head-actions"><button class="btn" data-action="new">Nouvelle collaboration</button></div></div>
+  <div class="filters" role="group" aria-label="Filtrer">${F.map(([k,l])=>`<button class="chip-btn" data-filter="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
+  ${list.length?`<div class="cards">${list.map(c=>{const p=payInfo(c);return `
+    <button class="card" data-action="open" data-c="${c.id}">
+      ${segs(c)}
+      <div class="card-id">${ring(c,48)}<div style="min-width:0"><h3>${esc(c.brand)}</h3><p>${esc(c.category)}, ${esc(joinFr(c.platforms))}</p></div></div>
+      <p class="meta">Du ${fmtShort(c.start)} au ${fmtShort(c.end)}. ${doneCount(c)} sur ${c.items.length} publiés.${(()=>{const s=storyStats(c);return s.commit?` Stories : ${fmtDur(s.published)} sur ${fmtDur(s.commit)}.`:""})()}</p>
+      <div class="card-foot"><span class="num" style="font-weight:650">${dh(c.budget)}</span>${pill(p.st)}</div>
+    </button>`}).join("")}</div>`:`<p class="empty">Aucune collaboration dans cette catégorie.</p>`}`;
+}
+
+function vDetail(c){
+  const p=payInfo(c),t=state.tab;
+  const T=[["resume","Résumé"],["strategie","Stratégie"],["planning","Planning"],["paiements","Paiements"],["rapport","Rapport"],["facture","Facture"]];
+  let body="";
+  if(t==="resume"){
+    const d=c.deliv;
+    body=`<section class="panel">
+      <dl class="facts">
+        <div><dt>Contenus demandés</dt><dd><div class="deliv">${["story","reel","post","tiktok"].filter(k=>d[k]).map(k=>`<span>${d[k]} ${tl(k,d[k])}</span>`).join("")}</div></dd></div>
+        ${d.story?(()=>{const s=storyStats(c);return `<div><dt>Temps de story engagé</dt><dd>${s.commit?`${fmtDur(s.commit)}, dont ${fmtDur(s.published)} publiées. Reste ${fmtDur(s.remaining)}.`:"Non indiqué"} <button class="linkbtn" data-tab-go="planning">Voir le détail</button></dd></div>`})():""}<div><dt>Objectif</dt><dd>${esc(c.objective)}</dd></div>
+        <div><dt>Code promo</dt><dd>${c.code?`<strong>${esc(c.code)}</strong>`:"Aucun"}</dd></div>
+        <div><dt>Lien</dt><dd>${esc(c.link)||"Aucun"}</dd></div>
+        <div><dt>Hashtags et mentions</dt><dd>${esc(c.hashtags)||"Aucun"}</dd></div>
+        <div><dt>Validation par la marque</dt><dd>${c.validation?"Oui, la veille de chaque vidéo":"Non"}</dd></div>
+        <div><dt>Contact</dt><dd>${esc(c.contact)||"Non renseigné"}</dd></div>
+        <div><dt>Consignes</dt><dd>${esc(c.notes)||"Aucune"}</dd></div>
+      </dl></section>
+      <section class="panel"><div class="panel-head"><h2>Prochaine publication</h2></div>
+      ${(()=>{const n=c.items.find(i=>!i.done);return n?`<ul class="items">${itemRow(c,n,{date:true})}</ul>`:`<p class="empty">Tout est publié. Pense à envoyer tes statistiques à la marque.</p>`})()}</section>`;
+  } else if(t==="strategie"){
+    const phases=[];c.items.forEach(it=>{let ph=phases.find(x=>x.name===it.phase);if(!ph){ph={name:it.phase,items:[]};phases.push(ph)}ph.items.push(it)});
+    phases.sort((a,b)=>(a.items[0].date+a.items[0].time).localeCompare(b.items[0].date+b.items[0].time));
+    const ck=checklist(c);
+    body=`<div class="cols"><div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <section class="panel"><h2>L'angle de la campagne</h2><p style="max-width:62ch">${esc(ANGLES[c.objective]?ANGLES[c.objective](c.brand):"")}</p>
+        <p class="note">Horaires proposés : stories entre 19 h et 20 h, reels vers 18 h 30, TikTok vers 20 h 30. Ajuste-les avec les heures où ta communauté est en ligne.</p>${c.platforms.includes("Facebook")?`<p class="note">Sur Facebook, republie tes reels et partage le lien dans une publication : l'audience y est souvent plus large et plus âgée.</p>`:""}</section>
+      <section class="panel"><div class="panel-head"><h2>Le déroulé, étape par étape</h2><span class="sub">${plural(c.items.length,"publication")} sur ${plural(diffDays(c.start,c.end)+1,"jour")}</span></div>
+        <ol class="timeline" style="--c:var(--c${c.color})">${phases.map((ph,i)=>{const done=ph.items.every(x=>x.done);return `<li><span class="node ${done?"done":""}">${i+1}</span><div><h3>${esc(ph.name)}</h3><p class="tmeta">${ph.items.map(x=>`${TYPES[x.type].label} le ${fmtDay(x.date)} à ${x.time.replace(":"," h ")}`).join(", ")}</p><p>${esc(ph.items[0].idea)}</p></div></li>`}).join("")}</ol></section>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <section class="panel"><h2>À vérifier</h2><ul class="checks">${ck.map(([k,l])=>`<li><label><input type="checkbox" id="ck-${c.id}-${k}" data-check="${c.id}|${k}" ${c.checks[k]?"checked":""}>${esc(l)}</label></li>`).join("")}</ul></section>
+      <section class="panel"><h2>Ce que tu suis</h2><ul class="goals">${(GOALS[c.objective]||[]).map(g=>`<li>${g}</li>`).join("")}</ul>
+        <p class="note">Note ces chiffres 3 jours après chaque publication : CollabPlan te le rappelle. Ils serviront au rapport de fin de campagne.</p></section>
+      </div></div>
+      <p class="note">Stratégie générée à partir de ta fiche. Dans l'application finale, l'IA l'affinerait avec tes statistiques et le brief complet de la marque.</p>`;
+  } else if(t==="planning"){
+    body=storyPlanning(c)+`<section class="panel"><div class="panel-head"><h2>Toutes les publications</h2><span class="sub">${doneCount(c)} sur ${c.items.length} publiées</span></div>
+      <ul class="items">${c.items.map(it=>itemRow(c,it,{date:true})).join("")}</ul></section>`;
+  } else if(t==="paiements"){
+    const pct=c.budget?Math.min(100,Math.round(p.paid/c.budget*100)):0;
+    body=`<section class="panel">
+      <div class="panel-head"><h2>Suivi du paiement</h2>${pill(p.st)}</div>
+      <dl class="money" style="margin:0"><div><dt>Budget</dt><dd>${dh(c.budget)}</dd></div><div><dt>Déjà payé</dt><dd class="ok">${dh(p.paid)}</dd></div><div><dt>Reste à payer</dt><dd class="${p.st==="late"?"bad":""}">${dh(p.rest)}</dd></div></dl>
+      <div class="paybar" role="img" aria-label="${pct} % payé" style="--c:var(--ok)"><span style="width:${pct}%"></span></div>
+      <p class="note">${pct} % reçu${c.due?`. Date limite : ${fmtLong(c.due)}.`:"."}</p>
+    </section>
+    ${p.st==="late"||(p.rest>0&&c.due&&diffDays(TODAY,c.due)<=7)?`<section class="panel"><div class="panel-head"><h2>Message de relance</h2><button class="btn sm" data-action="copyrelance" data-c="${c.id}">Copier le message</button></div><pre class="msg" id="relance-${c.id}">${esc(relance(c))}</pre></section>`:""}
+    <section class="panel"><h2>Paiements reçus</h2>
+      ${c.payments.length?`<ul class="hist">${[...c.payments].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<li><span>${fmtLong(x.date)}${x.note?`, ${esc(x.note)}`:""}</span><span class="amt">${dh(x.amount)}</span></li>`).join("")}</ul>`:`<p class="empty">Aucun paiement reçu pour l'instant.</p>`}
+      <form class="payform" data-payform="${c.id}" novalidate>
+        <div class="field"><label for="pay-amt-${c.id}">Montant (DH)</label><input id="pay-amt-${c.id}" inputmode="decimal" placeholder="${p.rest||""}"></div>
+        <div class="field"><label for="pay-date-${c.id}">Date</label><input type="date" id="pay-date-${c.id}" value="${TODAY}"></div>
+        <div class="field wide"><label for="pay-note-${c.id}">Note</label><input id="pay-note-${c.id}" placeholder="Ex. virement, solde"></div>
+        <button class="btn" type="submit">Ajouter le paiement</button>
+      </form>
+      <p class="err" id="pay-err-${c.id}" role="alert" hidden></p>
+    </section>`;
+  } else if(t==="rapport"){
+    const r=reportData(c);
+    body=`<div id="report-sum" style="display:flex;flex-direction:column;gap:20px">${reportSummary(c)}</div>
+    <section class="panel"><div class="panel-head"><h2>Statistiques par publication</h2><span class="sub">À remplir 3 jours après chaque publication</span></div>
+      ${r.done.length?`<div class="tablewrap"><table class="data"><thead><tr><th>Publication</th><th>Étape</th><th class="r">Vues</th><th class="r">Interactions</th><th class="r">Clics</th></tr></thead><tbody>
+      ${r.done.map(i=>`<tr><td><span class="badge" style="--c:var(--c${c.color})">${TYPES[i.type].label}</span> <span class="num">${fmtShort(i.date)}</span></td><td>${esc(i.phase)}</td>${[["views","Vues"],["inter","Interactions"],["clicks","Clics"]].map(([f,l])=>`<td class="r"><input id="st-${i.id}-${f}" inputmode="numeric" data-stat="${c.id}|${i.id}|${f}" value="${i.stats&&i.stats[f]!=null?i.stats[f]:""}" aria-label="${l}, ${TYPES[i.type].label} du ${fmtShort(i.date)}"></td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>`:`<p class="empty">Aucune publication terminée pour l'instant. Coche une publication dans le planning pour saisir ses statistiques.</p>`}
+      ${c.code?`<div class="field" style="max-width:260px"><label for="code-uses-${c.id}">Utilisations du code ${esc(c.code)}</label><input id="code-uses-${c.id}" inputmode="numeric" data-codeuses="${c.id}" value="${c.codeUses??""}"></div>`:""}
+      ${r.done.length<c.items.length?`<p class="note">Encore ${plural(c.items.length-r.done.length,"publication")} à faire : le rapport se complète au fur et à mesure.</p>`:""}
+    </section>
+    <p class="note">Dans l'application finale, le rapport se télécharge en PDF avec tes captures, et les chiffres peuvent être importés depuis Instagram, TikTok et Facebook.</p>`;
+  } else {
+    ensureInvoice(c);
+    const P=state.profile,v=invoiceCalc(c);
+    body=`<div class="toolbar">
+      <button class="btn sm quiet" data-action="copyinvoice" data-c="${c.id}">Copier la facture</button>
+      <div class="checkrow"><label><input type="checkbox" id="vat-${c.id}" data-vat="${c.id}" ${c.vat?"checked":""}>Appliquer la TVA (20 %)</label></div>
+      <button class="btn sm" data-action="invoicesent" data-c="${c.id}">${c.invoiceSent?"Envoyée le "+fmtShort(c.invoiceSent):"Marquer comme envoyée"}</button></div>
+    <article class="invoice" aria-label="Facture ${c.invoiceNo}">
+      <div class="inv-top"><div><h2>Facture</h2><p class="num" style="color:var(--muted)">N° ${c.invoiceNo}</p></div>
+        <div class="num" style="text-align:right"><p>Date : ${fmtDate(c.invoiceDate)}</p>${c.due?`<p>Échéance : ${fmtDate(c.due)}</p>`:""}</div></div>
+      <div class="inv-parties">
+        <div><h3>Émetteur</h3><p><strong>${esc(P.legal||P.name)}</strong><br>${esc(P.address)}<br>ICE : ${esc(P.ice)}<br>${esc(P.email)}<br>${esc(P.phone)}</p></div>
+        <div><h3>Client</h3><p><strong>${esc(c.brand)}</strong><br>${esc(c.contact)||"Contact non renseigné"}</p></div></div>
+      <div class="tablewrap"><table class="inv"><thead><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix HT</th><th class="r">Total HT</th></tr></thead><tbody>
+        <tr><td><strong>Campagne d'influence ${esc(c.brand)}</strong><br><span style="color:var(--muted);font-size:.88rem">${esc(delivText(c))} sur ${esc(joinFr(c.platforms))}, du ${fmtShort(c.start)} au ${fmtShort(c.end)}</span></td><td class="r">1</td><td class="r">${dh(v.ht)}</td><td class="r">${dh(v.ht)}</td></tr>
+      </tbody></table></div>
+      <dl class="inv-totals"><dt>Total HT</dt><dd>${dh(v.ht)}</dd><dt>TVA${c.vat?" 20 %":""}</dt><dd>${c.vat?dh(v.tva):"Non applicable"}</dd>${c.vat?`<dt>Total TTC</dt><dd>${dh(v.ttc)}</dd>`:""}<dt>Déjà réglé</dt><dd>${dh(v.paid)}</dd><dt class="grand">Reste à payer</dt><dd class="grand">${dh(v.rest)}</dd></dl>
+      <div class="inv-foot"><p>Paiement par virement bancaire. RIB : <span class="num">${esc(P.rib)}</span></p>${c.vat?"":"<p>TVA non applicable selon le statut de l'émetteur.</p>"}<p>Merci pour votre confiance.</p></div>
+    </article>
+    <p class="note">Les informations de l'émetteur viennent de ton profil. Dans l'application finale, la facture se télécharge en PDF et s'envoie par email.</p>`;
+  }
+  return `
+  <button class="btn quiet sm back" data-action="back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Collaborations</button>
+  <div class="dhead">${ring(c,88)}<div class="dt"><h1>${esc(c.brand)}</h1>
+    <p class="meta">${esc(c.category)}, ${esc(joinFr(c.platforms))}, du ${fmtShort(c.start)} au ${fmtShort(c.end)}</p>
+    <div class="tags">${pill(p.st)}<span class="pill unpaid">${doneCount(c)}/${c.items.length} publiés</span>${(()=>{const s=storyStats(c);return s.commit?`<span class="pill unpaid">Stories : ${fmtDur(s.published)} sur ${fmtDur(s.commit)}</span>`:""})()}</div></div></div>
+  <div class="tabs" role="tablist">${T.map(([k,l])=>`<button role="tab" aria-selected="${t===k}" data-tab="${k}">${l}</button>`).join("")}</div>
+  ${body}`;
+}
+
+/* ---------- Story time ---------- */
+const effDur=it=>it.done&&it.actual!=null&&it.actual!==""?+it.actual:+it.dur||0;
+const seqText=it=>String(Math.ceil(effDur(it)/15));
+function storyStats(c){
+  const st=c.items.filter(i=>i.type==="story"),commit=+c.storyCommit||0;
+  const planned=st.reduce((a,i)=>a+(+i.dur||0),0);
+  const done=st.filter(i=>i.done),published=done.reduce((a,i)=>a+effDur(i),0);
+  const plannedLeft=st.filter(i=>!i.done).reduce((a,i)=>a+(+i.dur||0),0);
+  return {st,commit,planned,published,plannedLeft,remaining:Math.max(0,commit-published),gap:commit?commit-(published+plannedLeft):0,count:st.length,doneCount:done.length};
+}
+function storySummary(c){
+  const s=storyStats(c),undone=s.count-s.doneCount;
+  const bar=s.st.map((it,i)=>`<span class="${it.done?"on":""}" style="flex-grow:${Math.max(1,effDur(it))}" title="Story ${i+1} : ${fmtDur(effDur(it))}"></span>`).join("")+(s.gap>0?`<span class="miss" style="flex-grow:${s.gap}" title="Non planifié : ${fmtDur(s.gap)}"></span>`:"");
+  let msg,btn="";
+  if(!s.commit)msg="Indique le temps engagé pour suivre ce qu'il reste à publier.";
+  else if(s.gap===0)msg="Ton planning correspond exactement au temps engagé.";
+  else if(!undone&&s.gap>0){msg=`Toutes les stories sont publiées, mais il manque ${fmtDur(s.gap)} pour atteindre le temps engagé.`;btn=`<button class="btn sm" data-action="addstory" data-c="${c.id}">Ajouter une story de ${fmtDur(s.gap)}</button>`}
+  else if(!undone)msg=`Tu as publié ${fmtDur(-s.gap)} de plus que le temps engagé.`;
+  else{msg=s.gap>0?`Ton planning prévoit ${fmtDur(s.published+s.plannedLeft)} : il manque ${fmtDur(s.gap)} pour atteindre le temps engagé.`:`Ton planning dépasse le temps engagé de ${fmtDur(-s.gap)}.`;btn=`<button class="btn sm" data-action="rebalance" data-c="${c.id}">Répartir le temps restant</button>`}
+  return `<dl class="money" style="margin:0"><div><dt>Engagé</dt><dd>${s.commit?fmtDur(s.commit):"Non indiqué"}</dd></div><div><dt>Déjà publié</dt><dd class="ok">${fmtDur(s.published)}</dd></div><div><dt>Reste à publier</dt><dd>${s.commit?fmtDur(s.remaining):"Non indiqué"}</dd></div></dl>
+  <div class="tbar" style="--c:var(--c${c.color})" role="img" aria-label="${fmtDur(s.published)} publiées sur ${fmtDur(s.commit)} engagées">${bar}</div>
+  <div class="toolbar"><p class="note">${msg}</p>${btn}</div>`;
+}
+function storyFoot(c){const s=storyStats(c);return `<tr><td colspan="3">Total</td><td class="r num">${fmtDur(s.planned)}</td><td class="r num">${fmtDur(s.published)}</td><td class="r num">${s.st.reduce((a,i)=>a+Number(seqText(i)),0)}</td><td></td></tr>`}
+function storyPlanning(c){
+  const s=storyStats(c);if(!s.count)return "";
+  return `<section class="panel" aria-labelledby="h-st"><div class="panel-head"><h2 id="h-st">Temps de story</h2><span class="sub">Durée totale prévue dans le contrat avec ${esc(c.brand)}</span></div>
+    <div class="commit"><div class="field"><label for="cm-${c.id}">Minutes engagées</label><input type="number" min="0" id="cm-${c.id}" data-commit="${c.id}" value="${Math.floor(s.commit/60)}"></div><div class="field"><label for="cs-${c.id}">Secondes</label><input type="number" min="0" max="59" id="cs-${c.id}" data-commit="${c.id}" value="${s.commit%60}"></div></div>
+    <div id="story-sum" style="display:flex;flex-direction:column;gap:14px">${storySummary(c)}</div></section>
+  <section class="panel" aria-labelledby="h-std"><div class="panel-head"><h2 id="h-std">Détail de chaque story</h2><span class="sub">Remplis la durée réelle après publication</span></div>
+    <div class="tablewrap"><table class="data"><thead><tr><th>Story</th><th>Date</th><th>Étape</th><th class="r">Prévue (s)</th><th class="r">Réelle (s)</th><th class="r">Séquences de 15 s</th><th>Statut</th></tr></thead>
+    <tbody>${s.st.map((it,i)=>`<tr><td><strong>N° ${i+1}</strong></td><td class="num">${fmtDay(it.date)}, ${it.time.replace(":"," h ")}</td><td>${esc(it.phase)}</td>
+      <td class="r"><input type="number" min="0" id="sd-${it.id}" data-dur="${c.id}|${it.id}|dur" value="${it.dur||0}" aria-label="Durée prévue de la story ${i+1}, en secondes"></td>
+      <td class="r"><input type="number" min="0" id="sa-${it.id}" data-dur="${c.id}|${it.id}|actual" value="${it.actual??""}" placeholder="${it.done?(it.dur||0):""}" ${it.done?"":"disabled"} aria-label="Durée réelle de la story ${i+1}, en secondes"></td>
+      <td class="r num" id="seq-${it.id}">${seqText(it)}</td><td>${it.done?'<span class="pill paid">Publiée</span>':'<span class="pill unpaid">À publier</span>'}</td></tr>`).join("")}</tbody>
+    <tfoot id="story-foot">${storyFoot(c)}</tfoot></table></div>
+    <p class="note">La durée réelle se saisit une fois la story cochée comme publiée. Si tu la laisses vide, la durée prévue est comptée.</p></section>`;
+}
+function storyOverview(){
+  const list=state.collabs.filter(c=>c.items.some(i=>i.type==="story")&&(phaseOf(c)!=="done"||storyStats(c).remaining>0));
+  if(!list.length)return "";
+  return `<section class="panel" aria-labelledby="h-stime"><div class="panel-head"><h2 id="h-stime">Temps de story par marque</h2></div><div class="ttl">${list.map(c=>{const s=storyStats(c),pc=s.commit?Math.min(100,Math.round(s.published/s.commit*100)):0;
+    return `<div class="tt-row"><div class="tt-top"><button class="linkbtn" data-action="open" data-c="${c.id}" data-tab="planning">${esc(c.brand)}</button><span class="num">${s.commit?"Reste "+fmtDur(s.remaining):"Temps non indiqué"}</span></div>
+    <div class="paybar" style="--c:var(--c${c.color})"><span style="width:${pc}%"></span></div><span class="tt-meta num">${fmtDur(s.published)} publiées sur ${s.commit?fmtDur(s.commit):"?"} engagées</span></div>`}).join("")}</div></section>`;
+}
+
+/* ---------- Report ---------- */
+function reportData(c){
+  const done=c.items.filter(i=>i.done);let views=0,inter=0,clicks=0,best=null;
+  done.forEach(i=>{const s=i.stats||{};views+=+s.views||0;inter+=+s.inter||0;clicks+=+s.clicks||0;if((+s.views||0)>((best&&+best.stats.views)||0))best=i});
+  return {done,views,inter,clicks,eng:views?inter/views*100:0,cpm:views?c.budget/views*1000:0,best};
+}
+const pct1=n=>n.toFixed(1).replace(".",",")+" %";
+function delivText(c){return ["story","reel","post","tiktok"].filter(k=>c.deliv[k]).map(k=>`${c.deliv[k]} ${tl(k,c.deliv[k])}${k==="story"&&c.storyCommit?` (${fmtDur(c.storyCommit)} au total)`:""}`).join(", ")}
+function reportText(c){
+  const r=reportData(c),counts={};r.done.forEach(i=>counts[i.type]=(counts[i.type]||0)+1);
+  const L=[`Bilan de la campagne ${c.brand}`,`Du ${fmtShort(c.start)} au ${fmtShort(c.end)}, sur ${joinFr(c.platforms)}`,"",
+    `Publications : ${r.done.length} sur ${c.items.length}${r.done.length?` (${Object.entries(counts).map(([k,n])=>`${n} ${tl(k,n)}`).join(", ")})`:""}`,
+    `Vues totales : ${nfmt(r.views)}`,`Interactions : ${nfmt(r.inter)} (taux d'engagement ${pct1(r.eng)})`,`Clics sur le lien : ${nfmt(r.clicks)}`];
+  const ss=storyStats(c);if(ss.commit)L.push(`Temps de story publié : ${fmtDur(ss.published)} sur ${fmtDur(ss.commit)} engagées`);
+  if(c.code)L.push(`Utilisations du code ${c.code} : ${nfmt(c.codeUses||0)}`);
+  if(r.views)L.push(`Coût pour 1 000 vues : ${dh(r.cpm)}`);
+  if(r.best)L.push(`Meilleure publication : ${TYPES[r.best.type].label} du ${fmtShort(r.best.date)} (${nfmt(r.best.stats.views)} vues)`);
+  L.push("","Merci pour votre confiance, au plaisir de travailler à nouveau ensemble !",state.profile.name);
+  return L.join("\n");
+}
+function reportSummary(c){
+  const r=reportData(c);
+  return `<dl class="stats4" style="margin:0">
+    <div class="stat"><dt>Vues totales</dt><dd>${kfmt(r.views)}</dd></div>
+    <div class="stat"><dt>Taux d'engagement</dt><dd>${pct1(r.eng)}</dd></div>
+    <div class="stat"><dt>Clics sur le lien</dt><dd>${nfmt(r.clicks)}</dd></div>
+    <div class="stat"><dt>${c.code?"Code "+esc(c.code)+" utilisé":"Coût pour 1 000 vues"}</dt><dd>${c.code?nfmt(c.codeUses||0)+" fois":dh(r.cpm)}</dd></div></dl>
+    <section class="panel"><div class="panel-head"><h2>Résumé à envoyer à la marque</h2><div class="toolbar"><button class="btn sm quiet" data-action="copyreport" data-c="${c.id}">Copier le résumé</button><button class="btn sm" data-action="reportsent" data-c="${c.id}">${c.checks.report?"Rapport envoyé":"Marquer comme envoyé"}</button></div></div>
+    <pre class="msg" id="report-${c.id}">${esc(reportText(c))}</pre></section>`;
+}
+/* ---------- Invoice ---------- */
+function ensureInvoice(c){
+  if(c.invoiceNo)return;
+  const nums=state.collabs.map(x=>x.invoiceNo).filter(Boolean).map(x=>parseInt(x.split("-").pop(),10)||0);
+  c.invoiceNo=`FAC-${TODAY.slice(0,4)}-${String((nums.length?Math.max(...nums):0)+1).padStart(3,"0")}`;
+  c.invoiceDate=TODAY;c.vat=!!state.profile.vat;save();
+}
+function invoiceCalc(c){const ht=c.budget,tva=c.vat?Math.round(ht*0.2):0,ttc=ht+tva,paid=payInfo(c).paid;return {ht,tva,ttc,paid,rest:Math.max(0,ttc-paid)}}
+function invoiceText(c){
+  const P=state.profile,v=invoiceCalc(c);
+  return [`FACTURE N° ${c.invoiceNo}`,`Date : ${fmtDate(c.invoiceDate)}${c.due?`, échéance : ${fmtDate(c.due)}`:""}`,"",
+    `Émetteur : ${P.legal||P.name}, ${P.address}, ICE ${P.ice}, ${P.email}, ${P.phone}`,`Client : ${c.brand}${c.contact?`, ${c.contact}`:""}`,"",
+    `Campagne d'influence ${c.brand} : ${delivText(c)} sur ${joinFr(c.platforms)}, du ${fmtShort(c.start)} au ${fmtShort(c.end)}`,"",
+    `Total HT : ${dh(v.ht)}`,c.vat?`TVA 20 % : ${dh(v.tva)}`:"TVA non applicable",c.vat?`Total TTC : ${dh(v.ttc)}`:"",`Déjà réglé : ${dh(v.paid)}`,`Reste à payer : ${dh(v.rest)}`,"",
+    `Paiement par virement. RIB : ${P.rib}`].filter((x,i,a)=>x!==""||a[i-1]!=="").join("\n");
+}
+/* ---------- Profile ---------- */
+const pf=(id,label,val,mode)=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${esc(val)}"${mode?` inputmode="${mode}"`:""}></div>`;
+function vProfile(){
+  const P=state.profile,R=P.rates;
+  const nets=NETS.filter(n=>P.networks[n]&&+P.networks[n].followers>0);
+  const total=nets.reduce((s,n)=>s+Number(P.networks[n].followers),0);
+  return `
+  <div class="head"><div><p class="kicker">Profil</p><h1>Ton profil de créateur</h1></div></div>
+  <section class="panel">
+    <div class="prof-top"><span class="avatar">${esc(initials(P.name||"?"))}</span>
+      <div style="min-width:0;display:flex;flex-direction:column;gap:4px"><h2 style="font-size:1.4rem">${esc(P.name)}</h2><p style="color:var(--muted)">${esc(P.handle)}, ${esc(P.niche)}, ${esc(P.city)}</p><p class="num"><strong>${nfmt(total)}</strong> abonnés au total</p></div></div>
+    <dl class="nets" style="margin:0">${nets.map(n=>`<div class="net"><dt>${n}</dt><dd>${kfmt(P.networks[n].followers)}</dd><dd class="eng">${String(P.networks[n].eng).replace(".",",")} % d'engagement</dd></div>`).join("")}</dl>
+    <div><h3 style="margin-bottom:8px">Tes tarifs</h3><div class="deliv">${["story","reel","post","tiktok"].map(k=>`<span>${TYPES[k].label} : ${dh(R[k])}</span>`).join("")}</div></div>
+  </section>
+  <form class="formstack" data-profileform novalidate>
+    <section class="panel"><h2>Informations</h2><div class="fgrid">
+      ${pf("p-name","Nom",P.name)}${pf("p-handle","Pseudo",P.handle)}${pf("p-niche","Thématiques",P.niche)}${pf("p-city","Ville",P.city)}${pf("p-email","Email pro",P.email)}${pf("p-phone","Téléphone",P.phone)}
+    </div></section>
+    <section class="panel"><h2>Tes réseaux</h2><p class="note">Ces chiffres apparaissent dans tes rapports et aident à fixer tes tarifs.</p>
+      ${NETS.map(n=>`<div class="netrow"><span class="nlabel">${n}</span>${pf("p-f-"+n,"Abonnés",(P.networks[n]||{}).followers||0,"numeric")}${pf("p-e-"+n,"Engagement (%)",String((P.networks[n]||{}).eng||0).replace(".",","),"decimal")}</div>`).join("")}
+    </section>
+    <section class="panel"><h2>Tes tarifs (DH)</h2><div class="fgrid4">${["story","reel","post","tiktok"].map(k=>pf("p-r-"+k,TYPES[k].label,R[k],"numeric")).join("")}</div>
+      <p class="note">Quand tu crées une collaboration, CollabPlan calcule un budget conseillé avec ces tarifs.</p></section>
+    <section class="panel"><h2>Facturation</h2><div class="fgrid">
+      ${pf("p-legal","Nom ou raison sociale",P.legal)}${pf("p-ice","ICE",P.ice)}<div class="full">${pf("p-address","Adresse",P.address)}</div><div class="full">${pf("p-rib","RIB",P.rib)}</div>
+      <div class="full checkrow"><label><input type="checkbox" id="p-vat" ${P.vat?"checked":""}>Je facture la TVA (20 %) par défaut</label></div>
+    </div></section>
+    <div><button class="btn" type="submit">Enregistrer le profil</button></div>
+  </form>`;
+}
+
+function vFinances(){
+  let total=0,paid=0,late=0,pending=0;
+  const rows=state.collabs.map(c=>{const p=payInfo(c);total+=c.budget;paid+=p.paid;if(p.st==="late")late+=p.rest;else pending+=p.rest;return [c,p]})
+    .sort((a,b)=>({late:0,unpaid:1,partial:1,paid:2}[a[1].st]-{late:0,unpaid:1,partial:1,paid:2}[b[1].st])||(a[0].due||"").localeCompare(b[0].due||""));
+  const all=[];state.collabs.forEach(c=>c.payments.forEach(x=>all.push([c,x])));all.sort((a,b)=>b[1].date.localeCompare(a[1].date));
+  return `
+  <div class="head"><div><p class="kicker">Finances</p><h1>Budgets et paiements</h1></div></div>
+  <dl class="stats4" style="margin:0">
+    <div class="stat"><dt>Total des contrats</dt><dd>${dh(total)}</dd></div>
+    <div class="stat"><dt>Déjà reçu</dt><dd style="color:var(--ok)">${dh(paid)}</dd></div>
+    <div class="stat"><dt>En attente</dt><dd>${dh(pending)}</dd></div>
+    <div class="stat"><dt>En retard</dt><dd style="color:${late?"var(--bad)":"inherit"}">${dh(late)}</dd></div>
+  </dl>
+  <div class="cols">
+    <section class="panel"><div class="panel-head"><h2>Par collaboration</h2><span class="sub">Vert : reçu</span></div>
+      <div>${rows.map(([c,p])=>{const pct=c.budget?Math.min(100,Math.round(p.paid/c.budget*100)):0;return `
+        <div class="fin-row"><div class="who"><button class="linkbtn" style="text-align:left" data-action="open" data-c="${c.id}" data-tab="paiements">${esc(c.brand)}</button><span style="font-size:.84rem;color:var(--muted)">${c.due?(p.rest?"Avant le ":"Échéance ")+fmtShort(c.due):"Sans échéance"}</span><button class="linkbtn" style="font-size:.84rem;text-align:left;font-weight:600" data-action="open" data-c="${c.id}" data-tab="facture">Voir la facture</button></div>
+        <div class="barcell"><div class="paybar" role="img" aria-label="${pct} % reçu"><span style="width:${pct}%;background:var(--ok)"></span></div><div class="figs">${dh(p.paid)} reçus sur ${dh(c.budget)}</div></div>
+        ${pill(p.st)}</div>`}).join("")}</div></section>
+    <section class="panel"><h2>Derniers paiements reçus</h2>
+      ${all.length?`<ul class="hist">${all.slice(0,8).map(([c,x])=>`<li><span><strong>${esc(c.brand)}</strong><br><span style="color:var(--muted);font-size:.86rem">${fmtShort(x.date)}${x.note?", "+esc(x.note):""}</span></span><span class="amt">${dh(x.amount)}</span></li>`).join("")}</ul>`:`<p class="empty">Aucun paiement enregistré.</p>`}
+    </section>
+  </div>`;
+}
+
+/* ---------- Render & routing ---------- */
+function render(){
+  renderNav();
+  const v=state.view;
+  document.getElementById("view").innerHTML=v==="agenda"?vAgenda():v==="collaborations"?vCollabs():v==="finances"?vFinances():v==="profil"?vProfile():vToday();
+}
+function parseHash(){const h=location.hash.slice(1);return VIEWS.some(x=>x[0]===h)?h:"aujourdhui"}
+window.addEventListener("hashchange",()=>{state.view=parseHash();state.detail=state.openNext;state.openNext=null;render();window.scrollTo(0,0)});
+function go(v){if(location.hash.slice(1)===v){state.view=v;state.detail=null;render();window.scrollTo(0,0)}else location.hash=v}
+function openDetail(id,tab){
+  state.tab=tab||"resume";
+  if(state.view!=="collaborations"){state.openNext=id;location.hash="collaborations"}
+  else{state.detail=id;render();window.scrollTo(0,0)}
+}
+
+/* ---------- Toast & copy ---------- */
+let tt;function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)}
+function copyText(text,fallbackEl){
+  const done=()=>toast("Copié dans le presse-papiers");
+  const fail=()=>{if(fallbackEl){const r=document.createRange();r.selectNodeContents(fallbackEl);const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Texte sélectionné : copie-le avec Ctrl+C ou un appui long")}else toast(text.replace(/\n/g," / "))};
+  try{navigator.clipboard.writeText(text).then(done,fail)}catch(e){fail()}
+}
+
+/* ---------- Sheet ---------- */
+const overlay=document.getElementById("overlay"),form=document.getElementById("newform");
+function setDefaults(){form.querySelector("#f-start").value=addDays(TODAY,3);form.querySelector("#f-end").value=addDays(TODAY,14);form.querySelector("#f-due").value=addDays(TODAY,30)}
+function openSheet(){setDefaults();updateEstimate();document.getElementById("f-err").hidden=true;overlay.hidden=false;document.body.style.overflow="hidden";setTimeout(()=>form.querySelector("#f-brand").focus(),30)}
+function closeSheet(){overlay.hidden=true;document.body.style.overflow=""}
+overlay.addEventListener("click",e=>{if(e.target===overlay)closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!overlay.hidden)closeSheet()});
+const money=s=>{const n=parseFloat(String(s).replace(/\s/g,"").replace(",","."));return isFinite(n)&&n>0?Math.round(n*100)/100:0};
+form.addEventListener("submit",e=>{
+  e.preventDefault();
+  const v=id=>form.querySelector("#"+id).value.trim();
+  const n=id=>Math.min(20,Math.max(0,parseInt(v(id)||"0",10)||0));
+  const err=document.getElementById("f-err");
+  const brand=v("f-brand"),start=v("f-start"),end=v("f-end");
+  const deliv={story:n("f-story"),reel:n("f-reel"),post:n("f-post"),tiktok:n("f-tiktok")};
+  const total=deliv.story+deliv.reel+deliv.post+deliv.tiktok;
+  const plats=[...form.querySelectorAll('input[name="plat"]:checked')].map(i=>i.value);
+  let msg="";
+  if(!brand)msg="Indique le nom de la marque.";
+  else if(!start||!end)msg="Choisis une date de début et une date de fin.";
+  else if(end<start)msg="La date de fin doit être après la date de début.";
+  else if(!total)msg="Ajoute au moins un contenu à publier (story, reel, post ou TikTok).";
+  else if(!plats.length)msg="Choisis au moins une plateforme.";
+  if(msg){err.textContent=msg;err.hidden=false;return}
+  const budget=money(v("f-budget")),paid=Math.min(money(v("f-paid")),budget||Infinity);
+  const used=state.collabs.map(c=>c.color);let color=[1,2,3,4,5,6].find(x=>!used.includes(x))||(state.collabs.length%6)+1;
+  const c={id:"c"+Date.now(),brand,category:v("f-cat"),color,platforms:plats,objective:v("f-obj"),start,end,deliv,storyCommit:deliv.story?Math.min(3600,(parseInt(v("f-smin")||"0",10)||0)*60+Math.min(59,parseInt(v("f-ssec")||"0",10)||0)):0,code:v("f-code").toUpperCase(),link:v("f-link"),hashtags:v("f-tags"),validation:form.querySelector("#f-valid").checked,budget,payments:paid>0?[{date:TODAY,amount:paid,note:"Déjà reçu"}]:[],due:v("f-due")||null,contact:v("f-contact"),notes:v("f-notes"),checks:{}};
+  c.items=generatePlan(c);
+  state.collabs.push(c);save();closeSheet();form.reset();
+  openDetail(c.id,"strategie");
+  toast(`${brand} ajoutée : ${plural(c.items.length,"publication")} dans ton agenda`);
+});
+
+/* ---------- Events ---------- */
+document.addEventListener("click",e=>{
+  const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}
+  const day=e.target.closest("[data-day]");if(day){state.day=day.dataset.day;render();return}
+  const f=e.target.closest("[data-filter]");if(f){state.filter=f.dataset.filter;render();return}
+  const tg=e.target.closest("[data-tab-go]");if(tg){state.tab=tg.dataset.tabGo;render();return}
+  const tab=e.target.closest("[role=tab][data-tab]");if(tab){state.tab=tab.dataset.tab;render();return}
+  const a=e.target.closest("[data-action]");if(!a)return;
+  const act=a.dataset.action,c=a.dataset.c?byId(a.dataset.c):null;
+  if(act==="new")openSheet();
+  else if(act==="close")closeSheet();
+  else if(act==="open"&&c)openDetail(c.id,a.dataset.tab);
+  else if(act==="back"){state.detail=null;render();window.scrollTo(0,0)}
+  else if(act==="caption"&&c)copyText(caption(c));
+  else if(act==="copyrelance"&&c)copyText(relance(c),document.getElementById("relance-"+c.id));
+  else if(act==="month"){const [y,m]=state.month.split("-").map(Number);const d=new Date(y,m-1+Number(a.dataset.d),1);state.month=iso(d).slice(0,7);render()}
+  else if(act==="today"){state.month=TODAY.slice(0,7);state.day=TODAY;render()}
+  else if(act==="rebalance"&&c){const s=storyStats(c),und=s.st.filter(i=>!i.done);splitTime(Math.max(0,c.storyCommit-s.published),und.length).forEach((d,i)=>und[i].dur=d);save();render();toast("Temps restant réparti entre les stories à publier")}
+  else if(act==="addstory"&&c){const s=storyStats(c),d=TODAY<c.start?c.start:TODAY;c.items.push({id:c.id+"-x"+Date.now(),type:"story",date:d,time:"19:00",phase:"Complément",idea:`Story complémentaire pour atteindre le temps engagé avec ${c.brand}.`,done:false,dur:s.gap});c.items.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));c.deliv.story=(c.deliv.story||0)+1;save();render();toast(`Story de ${fmtDur(s.gap)} ajoutée le ${fmtShort(d)}`)}
+  else if(act==="copyreport"&&c)copyText(reportText(c),document.getElementById("report-"+c.id));
+  else if(act==="reportsent"&&c){c.checks.report=true;save();render();toast(`Rapport ${c.brand} marqué comme envoyé`)}
+  else if(act==="copyinvoice"&&c)copyText(invoiceText(c));
+  else if(act==="invoicesent"&&c){c.invoiceSent=TODAY;c.checks.invoice=true;save();render();toast(`Facture ${c.invoiceNo} marquée comme envoyée`)}
+  else if(act==="useestimate"){form.querySelector("#f-budget").value=a.dataset.v}
+  else if(act==="reset"){state.collabs=sample();state.profile=JSON.parse(JSON.stringify(DEFAULT_PROFILE));try{localStorage.removeItem(STORE);localStorage.removeItem(PSTORE)}catch(err){}state.detail=null;render();toast("Démo réinitialisée")}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.toggle){const [cid,iid]=t.dataset.toggle.split("|");const c=byId(cid);const it=c&&c.items.find(i=>i.id===iid);if(it){it.done=t.checked;save();render();toast(it.done?`${TYPES[it.type].label} ${c.brand} marquée comme publiée`:"Publication remise à faire")}}
+  else if(t.dataset.vat){const c=byId(t.dataset.vat);if(c){c.vat=t.checked;save();render()}}
+  else if(t.dataset.check){const [cid,k]=t.dataset.check.split("|");const c=byId(cid);if(c){c.checks[k]=t.checked;save()}}
+});
+document.addEventListener("submit",e=>{
+  if(e.target.matches("[data-profileform]")){
+    e.preventDefault();const F=e.target,g=id=>F.querySelector("#"+id).value.trim();
+    const num=id=>{const n=parseFloat(g(id).replace(/\s/g,"").replace(",","."));return isFinite(n)&&n>=0?n:0};
+    const P=state.profile;
+    Object.assign(P,{name:g("p-name"),handle:g("p-handle"),niche:g("p-niche"),city:g("p-city"),email:g("p-email"),phone:g("p-phone"),legal:g("p-legal"),ice:g("p-ice"),address:g("p-address"),rib:g("p-rib"),vat:F.querySelector("#p-vat").checked});
+    NETS.forEach(n=>P.networks[n]={followers:Math.round(num("p-f-"+n)),eng:Math.round(num("p-e-"+n)*10)/10});
+    ["story","reel","post","tiktok"].forEach(k=>P.rates[k]=Math.round(num("p-r-"+k)));
+    saveProfile();render();window.scrollTo(0,0);toast("Profil enregistré");return;
+  }
+  const f=e.target.closest("[data-payform]");if(!f)return;e.preventDefault();
+  const c=byId(f.dataset.payform);if(!c)return;
+  const amt=money(f.querySelector("#pay-amt-"+c.id).value),date=f.querySelector("#pay-date-"+c.id).value||TODAY,note=f.querySelector("#pay-note-"+c.id).value.trim();
+  const err=document.getElementById("pay-err-"+c.id);
+  if(!amt){err.textContent="Indique un montant supérieur à 0.";err.hidden=false;return}
+  c.payments.push({date,amount:amt,note});save();render();
+  const p=payInfo(c);toast(p.st==="paid"?`${c.brand} est entièrement payée`:`Paiement de ${dh(amt)} ajouté. Reste ${dh(p.rest)}`);
+});
+
+document.addEventListener("input",e=>{
+  const t=e.target,int=v=>{const n=parseInt(String(v).replace(/\D/g,""),10);return isFinite(n)?n:0};
+  if(t.dataset.stat){const [cid,iid,f]=t.dataset.stat.split("|");const c=byId(cid);const it=c&&c.items.find(i=>i.id===iid);if(!it)return;it.stats=it.stats||{};it.stats[f]=int(t.value);save();const s=document.getElementById("report-sum");if(s)s.innerHTML=reportSummary(c)}
+  else if(t.dataset.codeuses){const c=byId(t.dataset.codeuses);if(!c)return;c.codeUses=int(t.value);save();const s=document.getElementById("report-sum");if(s)s.innerHTML=reportSummary(c)}
+  else if(t.dataset.dur){const [cid,iid,f]=t.dataset.dur.split("|");const c=byId(cid);const it=c&&c.items.find(i=>i.id===iid);if(!it)return;
+    if(f==="actual"&&t.value.trim()==="")it.actual=null;else it[f]=Math.min(3600,int(t.value));save();refreshStory(c);const q=document.getElementById("seq-"+iid);if(q)q.textContent=seqText(it)}
+  else if(t.dataset.commit){const c=byId(t.dataset.commit);if(!c)return;c.storyCommit=Math.min(3600,int(document.getElementById("cm-"+c.id).value)*60+Math.min(59,int(document.getElementById("cs-"+c.id).value)));save();refreshStory(c)}
+  else if(/^f-(story|reel|post|tiktok)$/.test(t.id))updateEstimate();
+});
+function refreshStory(c){const a=document.getElementById("story-sum");if(a)a.innerHTML=storySummary(c);const b=document.getElementById("story-foot");if(b)b.innerHTML=storyFoot(c)}
+function updateEstimate(){
+  const v=id=>Math.max(0,parseInt(form.querySelector("#"+id).value||"0",10)||0),R=state.profile.rates;
+  const t=v("f-story")*R.story+v("f-reel")*R.reel+v("f-post")*R.post+v("f-tiktok")*R.tiktok;
+  document.getElementById("f-estimate").innerHTML=t?`D'après tes tarifs : <strong>${dh(t)}</strong>. <button type="button" class="linkbtn" data-action="useestimate" data-v="${t}">Utiliser ce montant</button>`:"";
+}
+
+state.view=parseHash();
+render();
+})();
+</script>
+</body></html>

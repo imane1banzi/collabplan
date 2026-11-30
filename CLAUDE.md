@@ -29,7 +29,7 @@ La cliente a choisi **Firebase** à la place de Supabase (la spec § 3 décrit e
 - [ ] **Phase 3 – Collaborations** : prochaine étape. Formulaire « Nouvelle collaboration » (`src/app/(app)/nouvelle.tsx`, actuellement un écran d'attente), liste + filtres, fiche (Résumé, Stratégie), `generatePlan` porté depuis la maquette avec tests.
 - [ ] Phases 4 à 9 : voir la spec.
 
-Reste ouvert : Storage non activé sur le projet Firebase (nécessaire en phase 9 seulement) ; projet pas encore sous git.
+Reste ouvert : Storage non activé sur le projet Firebase (nécessaire en phase 9 seulement). Code sur GitHub : https://github.com/imane1banzi/collabplan (privé, branche `main`).
 
 ## Environnement
 

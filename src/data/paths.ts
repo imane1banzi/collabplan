@@ -8,3 +8,4 @@ export const publicationsCol = (uid: string, collabId: string) =>
   collection(db, 'users', uid, 'collaborations', collabId, 'publications');
 export const paymentsCol = (uid: string, collabId: string) =>
   collection(db, 'users', uid, 'collaborations', collabId, 'payments');
+export const eventsCol = (uid: string) => collection(db, 'users', uid, 'events');

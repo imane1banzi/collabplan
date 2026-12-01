@@ -36,3 +36,8 @@ export function toISODate(d: Date): string {
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
 }
+
+/** Première lettre en majuscule : `mardi 1 décembre` → `Mardi 1 décembre`. */
+export function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

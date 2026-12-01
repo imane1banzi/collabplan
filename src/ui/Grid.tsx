@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from 'react';
+import { Children, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 /**
@@ -33,6 +33,33 @@ export function Grid({
           ))}
         </View>
       ))}
+    </View>
+  );
+}
+
+/**
+ * Grille `repeat(auto-fill, minmax(<min>px, 1fr))` : autant de colonnes de même largeur
+ * que la place le permet.
+ */
+export function AutoGrid({ children, min, gap = 16 }: { children: ReactNode; min: number; gap?: number }) {
+  const [width, setWidth] = useState(0);
+  const items = Children.toArray(children);
+  const cols = Math.max(1, Math.floor((width + gap) / (min + gap)));
+  const rows: ReactNode[][] = [];
+  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ gap }}>
+      {width
+        ? rows.map((row, r) => (
+            <View key={r} style={{ flexDirection: 'row', gap }}>
+              {Array.from({ length: cols }, (_, c) => (
+                <View key={c} style={{ flex: 1, minWidth: 0 }}>
+                  {row[c] ?? null}
+                </View>
+              ))}
+            </View>
+          ))
+        : null}
     </View>
   );
 }

@@ -143,3 +143,43 @@ export function defaultProfile(email: string, name = ''): Profile {
     createdAt: Date.now(),
   };
 }
+
+/** Une collaboration avec ses sous-collections (publications et paiements triés). */
+export type CollabWithItems = Collaboration & { publications: Publication[]; payments: Payment[] };
+
+/* ---------- Événements libres de l'agenda (ajout hors spec, demandé par la cliente) ---------- */
+
+export const EVENT_CATEGORIES = ['tournage', 'rendezvous', 'evenement', 'colis', 'autre'] as const;
+export type EventCategory = (typeof EVENT_CATEGORIES)[number];
+
+export const EVENT_CATEGORY_LABELS: Record<EventCategory, string> = {
+  tournage: 'Tournage',
+  rendezvous: 'Rendez-vous',
+  evenement: 'Événement',
+  colis: 'Colis à recevoir',
+  autre: 'Autre',
+};
+
+export const EVENT_REMINDS = ['none', 'at', '1h', '1d'] as const;
+export type EventRemind = (typeof EVENT_REMINDS)[number];
+
+export const EVENT_REMIND_LABELS: Record<EventRemind, string> = {
+  none: 'Pas de rappel',
+  at: "À l'heure",
+  '1h': '1 h avant',
+  '1d': 'La veille',
+};
+
+/** `users/{uid}/events/{id}` */
+export type AgendaEvent = {
+  id: string;
+  title: string;
+  category: EventCategory;
+  date: ISODate;
+  /** `null` : toute la journée. */
+  time: HHMM | null;
+  note: string;
+  collabId: string | null;
+  remind: EventRemind;
+  createdAt: number;
+};

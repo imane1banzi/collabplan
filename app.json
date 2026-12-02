@@ -35,7 +35,8 @@
             "backgroundColor": "#14121C"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

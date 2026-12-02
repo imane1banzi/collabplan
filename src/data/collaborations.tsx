@@ -1,6 +1,7 @@
 import {
   doc,
   onSnapshot,
+  runTransaction,
   updateDoc,
   writeBatch,
   type Unsubscribe,
@@ -9,11 +10,12 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 
 import { comparePublications } from '@/domain/collaboration';
 import type { CollabUpdate, NewCollaboration } from '@/domain/collaboration-form';
+import { nextInvoiceNumber } from '@/domain/invoice';
 import { countPublications, newPublication, shiftPublications, type PubFields } from '@/domain/publication-form';
-import type { Checks, CollabWithItems, Collaboration, Payment, Publication } from '@/domain/types';
+import type { Checks, CollabWithItems, Collaboration, ISODate, Payment, Profile, Publication } from '@/domain/types';
 import { db } from '@/lib/firebase';
 
-import { collaborationsCol, eventsCol, paymentsCol, publicationsCol } from './paths';
+import { collaborationsCol, eventsCol, paymentsCol, publicationsCol, userDoc } from './paths';
 
 /** Une collaboration avec ses sous-collections, triées. */
 export type CollabBundle = CollabWithItems;
@@ -189,4 +191,94 @@ export async function deletePublication(uid: string, c: CollabBundle, pubId: str
   batch.delete(doc(publicationsCol(uid, c.id), pubId));
   batch.update(doc(collaborationsCol(uid), c.id), { counts: countPublications(c.publications.filter((p) => p.id !== pubId)) });
   await commitSoon(batch.commit());
+}
+
+/* ---------- Paiements ---------- */
+
+export async function addPayment(uid: string, collabId: string, payment: Omit<Payment, 'id'>): Promise<void> {
+  const batch = writeBatch(db);
+  batch.set(doc(paymentsCol(uid, collabId)), payment);
+  await commitSoon(batch.commit());
+}
+
+export async function deletePayment(uid: string, collabId: string, paymentId: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(paymentsCol(uid, collabId), paymentId));
+  await commitSoon(batch.commit());
+}
+
+/* ---------- Temps de story ---------- */
+
+export function setStoryCommit(uid: string, collabId: string, seconds: number) {
+  updateDoc(doc(collaborationsCol(uid), collabId), { storyCommitSeconds: seconds }).catch(logError('temps engagé'));
+}
+
+/** Durée prévue ou réelle d'une story (réelle vide → `null` : la durée prévue est comptée). */
+export function setStorySeconds(
+  uid: string,
+  collabId: string,
+  pubId: string,
+  field: 'plannedSeconds' | 'actualSeconds',
+  value: number | null,
+) {
+  updateDoc(doc(publicationsCol(uid, collabId), pubId), { [field]: value }).catch(logError('durée de story'));
+}
+
+/** Applique « Répartir le temps restant » en une seule écriture. */
+export async function applyStoryDurations(uid: string, collabId: string, list: { id: string; plannedSeconds: number }[]) {
+  const batch = writeBatch(db);
+  list.forEach((x) => batch.update(doc(publicationsCol(uid, collabId), x.id), { plannedSeconds: x.plannedSeconds }));
+  await commitSoon(batch.commit());
+}
+
+/* ---------- Rapport ---------- */
+
+export function setPublicationStat(
+  uid: string,
+  collabId: string,
+  pubId: string,
+  field: 'views' | 'interactions' | 'clicks',
+  value: number | null,
+) {
+  updateDoc(doc(publicationsCol(uid, collabId), pubId), { [field]: value }).catch(logError('statistique'));
+}
+
+export function setCodeUses(uid: string, collabId: string, value: number | null) {
+  updateDoc(doc(collaborationsCol(uid), collabId), { codeUses: value }).catch(logError('utilisations du code'));
+}
+
+/** Rapport envoyé (ou annulé) : coche aussi « Rapport de fin de campagne envoyé » de la liste À vérifier. */
+export function setReportSent(uid: string, collabId: string, sent: boolean) {
+  updateDoc(doc(collaborationsCol(uid), collabId), { reportSentAt: sent ? Date.now() : null, 'checks.report': sent }).catch(
+    logError('rapport'),
+  );
+}
+
+/* ---------- Facture ---------- */
+
+/**
+ * Donne un numéro à la facture si elle n'en a pas encore. Transaction : le compteur du profil
+ * et la collaboration changent ensemble, deux factures ne peuvent pas recevoir le même numéro.
+ * Nécessite une connexion (les transactions ne fonctionnent pas hors ligne).
+ */
+export async function ensureInvoiceNumber(uid: string, collabId: string, today: ISODate): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const cRef = doc(collaborationsCol(uid), collabId);
+    const [userSnap, cSnap] = await Promise.all([tx.get(userDoc(uid)), tx.get(cRef)]);
+    if (!cSnap.exists() || cSnap.data().invoiceNo) return;
+    const { invoiceNo, counter } = nextInvoiceNumber((userSnap.data() as Partial<Profile> | undefined)?.invoiceCounter, Number(today.slice(0, 4)));
+    tx.set(userDoc(uid), { invoiceCounter: counter }, { merge: true });
+    tx.update(cRef, { invoiceNo, invoiceDate: today });
+  });
+}
+
+export function setVat(uid: string, collabId: string, vat: boolean) {
+  updateDoc(doc(collaborationsCol(uid), collabId), { vat }).catch(logError('TVA'));
+}
+
+/** Facture envoyée (ou annulé) : coche aussi « Facture envoyée à la marque ». */
+export function setInvoiceSent(uid: string, collabId: string, sent: boolean) {
+  updateDoc(doc(collaborationsCol(uid), collabId), { invoiceSentAt: sent ? Date.now() : null, 'checks.invoice': sent }).catch(
+    logError('facture'),
+  );
 }

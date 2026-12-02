@@ -4,7 +4,14 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { setCheck, setPublicationDone, useCollaboration, type CollabBundle } from '@/data/collaborations';
+import {
+  addPayment,
+  deletePayment,
+  setCheck,
+  setPublicationDone,
+  useCollaboration,
+  type CollabBundle,
+} from '@/data/collaborations';
 import { useEvents } from '@/data/events';
 import { eventLabel } from '@/domain/events';
 import { addEvent, addPublication, editCollaboration, editEvent, editPublication } from '@/lib/nav';
@@ -21,21 +28,39 @@ import {
   storyStats,
   strategySteps,
 } from '@/domain/collaboration';
-import { diffDays, formatDay, formatShort, todayISO } from '@/domain/dates';
-import { formatDuration, formatTime } from '@/domain/format';
-import { CONTENT_TYPES, TYPE_LABELS, type Publication } from '@/domain/types';
+import { diffDays, formatDay, formatLong, formatShort, todayISO } from '@/domain/dates';
+import { capitalize, formatDH, formatDuration, formatTime } from '@/domain/format';
+import {
+  buildPayment,
+  emptyPaymentForm,
+  needsRelance,
+  paidPercent,
+  paymentAddedMessage,
+  paymentsNewestFirst,
+  relanceMessage,
+  validatePaymentForm,
+  type PaymentForm,
+} from '@/domain/payments';
+import { CONTENT_TYPES, TYPE_LABELS, type Payment, type Publication } from '@/domain/types';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
+import { FormError } from '@/ui/AuthHeader';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
 import { Columns } from '@/ui/Columns';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { DateField } from '@/ui/DateField';
 import { AutoGrid } from '@/ui/Grid';
-import { ComingSoon } from '@/ui/PageHead';
+import { InvoiceTab } from '@/ui/InvoiceTab';
 import { PayPill, Pill } from '@/ui/Pill';
-import { PublicationRow } from '@/ui/PublicationRow';
+import { PayBar, MoneyFigure } from '@/ui/PayBar';
+import { CopyButton, PublicationRow } from '@/ui/PublicationRow';
 import { Panel, Screen } from '@/ui/Screen';
+import { ReportTab } from '@/ui/ReportTab';
+import { StoryPanels } from '@/ui/StoryPanels';
 import { StoryRing } from '@/ui/StoryRing';
 import { Text } from '@/ui/Text';
+import { TextField } from '@/ui/TextField';
 
 const TABS = [
   { key: 'resume', label: 'Résumé' },
@@ -53,6 +78,12 @@ export default function CollaborationDetail() {
   const params = useLocalSearchParams<{ id: string; tab?: string }>();
   const { collab, loading } = useCollaboration(params.id);
   const [tab, setTab] = useState<Tab>(isTab(params.tab) ? params.tab : 'resume');
+  // Suit l'onglet demandé quand la fiche est rouverte depuis un autre écran (Finances, Aujourd'hui).
+  const [seenTab, setSeenTab] = useState(params.tab);
+  if (params.tab !== seenTab) {
+    setSeenTab(params.tab);
+    if (isTab(params.tab)) setTab(params.tab);
+  }
 
   return (
     <Screen>
@@ -64,21 +95,9 @@ export default function CollaborationDetail() {
           {tab === 'resume' ? <Resume c={collab} goTo={setTab} /> : null}
           {tab === 'strategie' ? <Strategy c={collab} /> : null}
           {tab === 'planning' ? <Planning c={collab} /> : null}
-          {tab === 'paiements' ? (
-            <Panel>
-              <ComingSoon phase={5}>Budget, paiements reçus, relances et reste à payer.</ComingSoon>
-            </Panel>
-          ) : null}
-          {tab === 'rapport' ? (
-            <Panel>
-              <ComingSoon phase={7}>Statistiques par publication et résumé à envoyer à la marque.</ComingSoon>
-            </Panel>
-          ) : null}
-          {tab === 'facture' ? (
-            <Panel>
-              <ComingSoon phase={7}>Facture numérotée générée à partir de ton profil, avec export PDF.</ComingSoon>
-            </Panel>
-          ) : null}
+          {tab === 'paiements' ? <Payments c={collab} /> : null}
+          {tab === 'rapport' ? <ReportTabView c={collab} /> : null}
+          {tab === 'facture' ? <InvoiceTab c={collab} /> : null}
         </>
       ) : loading ? (
         <ActivityIndicator style={{ marginTop: 24 }} />
@@ -421,6 +440,7 @@ function Planning({ c }: { c: CollabBundle }) {
 
   return (
     <>
+      <StoryPanels c={c} color={brandColor(c, colors.brands)} />
       <Panel>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
           <View style={{ gap: 2 }}>
@@ -450,11 +470,170 @@ function Planning({ c }: { c: CollabBundle }) {
           ))}
         </View>
       </Panel>
-      {c.counts.story ? (
-        <Panel>
-          <ComingSoon phase={6}>Suivi du temps de story : détail de chaque story, durée réelle, répartition du temps restant.</ComingSoon>
-        </Panel>
-      ) : null}
     </>
   );
+}
+
+/* ---------- Paiements ---------- */
+
+function Payments({ c }: { c: CollabBundle }) {
+  const { colors } = useAppTheme();
+  const today = todayISO();
+  const p = payInfo(c, c.payments, today);
+  const pct = paidPercent(c.budget, p.paid);
+  const relance = needsRelance(c, p, today) ? relanceMessage(c, p) : null;
+
+  return (
+    <>
+      <Panel>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <Text variant="h2">Suivi du paiement</Text>
+          <PayPill status={p.status} />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          <MoneyFigure label="Budget" value={formatDH(c.budget)} />
+          <MoneyFigure label="Déjà payé" value={formatDH(p.paid)} tone="ok" />
+          <MoneyFigure label="Reste à payer" value={formatDH(p.rest)} tone={p.status === 'late' ? 'bad' : undefined} />
+        </View>
+        <PayBar percent={pct} />
+        <Text variant="small" tone="muted">
+          {pct} % reçu{c.dueDate ? `. Date limite : ${formatLong(c.dueDate)}.` : '.'}
+        </Text>
+      </Panel>
+      {relance ? (
+        <Panel>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Text variant="h2">Message de relance</Text>
+            <CopyButton text={relance} label="Copier le message" doneLabel="Message copié" />
+          </View>
+          <View style={{ backgroundColor: colors.tint, borderRadius: 10, padding: 14 }}>
+            <Text selectable>{relance}</Text>
+          </View>
+        </Panel>
+      ) : null}
+      <PaymentsHistory c={c} rest={p.rest} />
+    </>
+  );
+}
+
+function PaymentsHistory({ c, rest }: { c: CollabBundle; rest: number }) {
+  const { user } = useAuth();
+  const { colors } = useAppTheme();
+  const [form, setForm] = useState<PaymentForm>(() => emptyPaymentForm(todayISO()));
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [toDelete, setToDelete] = useState<Payment | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const set = (patch: Partial<PaymentForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setError(null);
+    setDone(null);
+  };
+
+  const submit = async () => {
+    const err = validatePaymentForm(form);
+    if (err) return setError(err);
+    const payment = buildPayment(form);
+    setBusy(true);
+    try {
+      await addPayment(user!.uid, c.id, payment);
+      setDone(paymentAddedMessage(c, [...c.payments, payment], payment.amount, todayISO()));
+      setForm(emptyPaymentForm(todayISO()));
+    } catch {
+      setError("Le paiement n'a pas pu être enregistré. Réessaie.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await deletePayment(user!.uid, c.id, toDelete.id);
+      setToDelete(null);
+    } catch {
+      setError("Le paiement n'a pas pu être supprimé. Réessaie.");
+      setToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <Panel>
+      <Text variant="h2">Paiements reçus</Text>
+      {c.payments.length ? (
+        <View>
+          {paymentsNewestFirst(c.payments).map((x, i) => (
+            <View
+              key={x.id}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                paddingVertical: 10,
+                borderTopWidth: i ? 1 : 0,
+                borderTopColor: colors.line,
+              }}>
+              <Text style={{ flex: 1 }}>
+                {capitalize(formatLong(x.paidOn))}
+                {x.note ? `, ${x.note}` : ''}
+              </Text>
+              <Text variant="label" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatDH(x.amount)}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Supprimer le paiement de ${formatDH(x.amount)} du ${formatLong(x.paidOn)}`}
+                onPress={() => setToDelete(x)}
+                hitSlop={8}
+                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, padding: 4 })}>
+                <Svg width={16} height={16} viewBox="0 0 24 24">
+                  <Path d="M6 6l12 12M18 6L6 18" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round" />
+                </Svg>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text tone="muted">Aucun paiement reçu pour l’instant.</Text>
+      )}
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14, gap: 12 }}>
+        <AutoGrid min={180} gap={12}>
+          <TextField
+            label="Montant (DH)"
+            value={form.amount}
+            onChangeText={(amount) => set({ amount })}
+            keyboardType="decimal-pad"
+            placeholder={rest ? String(rest) : ''}
+          />
+          <DateField label="Date" value={form.paidOn} onChange={(d) => set({ paidOn: d ?? todayISO() })} />
+        </AutoGrid>
+        <TextField label="Note" value={form.note} onChangeText={(note) => set({ note })} placeholder="Ex. virement, solde" />
+        <FormError message={error} />
+        {done ? (
+          <Text tone="ok" accessibilityLiveRegion="polite" style={{ fontFamily: fonts.bodySemiBold }}>
+            {done}
+          </Text>
+        ) : null}
+        <Button label="Ajouter le paiement" onPress={submit} loading={busy} style={{ alignSelf: 'flex-start' }} />
+      </View>
+      <ConfirmDialog
+        visible={!!toDelete}
+        title="Supprimer ce paiement ?"
+        message={toDelete ? `${formatDH(toDelete.amount)} reçus le ${formatLong(toDelete.paidOn)}. Le reste à payer sera recalculé.` : ''}
+        confirmLabel="Supprimer"
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
+        busy={deleting}
+      />
+    </Panel>
+  );
+}
+
+function ReportTabView({ c }: { c: CollabBundle }) {
+  const { colors } = useAppTheme();
+  return <ReportTab c={c} color={brandColor(c, colors.brands)} />;
 }

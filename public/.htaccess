@@ -1,7 +1,7 @@
 # Hébergement Apache (Hostinger) : toutes les adresses (/profil, /agenda…) renvoient vers l'app.
 Options -MultiViews
 # Le dossier .git (créé par le déploiement Git de Hostinger) ne doit pas être lisible.
-RedirectMatch 404 /.git
+RedirectMatch 404 /.git(/|$)
 RewriteEngine On
 RewriteBase /
 RewriteCond %{HTTPS} off

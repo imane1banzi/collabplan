@@ -14,5 +14,8 @@ describe('validateSignUp', () => {
 describe('authErrorMessage', () => {
   it('traduit les identifiants invalides', () =>
     expect(authErrorMessage('auth/invalid-credential')).toBe('Email ou mot de passe incorrect.'));
+  it('demande de se reconnecter si la connexion est trop ancienne (suppression du compte)', () =>
+    expect(authErrorMessage('auth/requires-recent-login')).toMatch(/reconnecte-toi/));
+  it('signale l’absence de réseau côté Firestore', () => expect(authErrorMessage('unavailable')).toMatch(/connexion internet/));
   it('a un message par défaut', () => expect(authErrorMessage('auth/inconnu')).toMatch(/Réessaie/));
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy,
+  children,
 }: {
   visible: boolean;
   title: string;
@@ -25,6 +27,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
   busy?: boolean;
+  /** Contenu ajouté sous le message (par exemple un champ mot de passe). */
+  children?: ReactNode;
 }) {
   const { colors } = useAppTheme();
   return (
@@ -39,6 +43,7 @@ export function ConfirmDialog({
           style={{ width: '100%', maxWidth: 400, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 16, padding: 20, gap: 12 }}>
           <Text variant="h2">{title}</Text>
           <Text tone="muted">{message}</Text>
+          {children}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
             <Button variant="quiet" label="Annuler" onPress={onCancel} />
             <Button label={confirmLabel} onPress={onConfirm} loading={busy} style={{ backgroundColor: colors.bad, borderColor: colors.bad }} />

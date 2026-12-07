@@ -1,8 +1,11 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { deleteAccount } from '@/data/account';
 import { saveProfile, useProfile } from '@/data/profile';
+import { authErrorMessage } from '@/domain/auth-errors';
 import { formatDH } from '@/domain/format';
 import {
   activeNetworks,
@@ -22,6 +25,7 @@ import { fonts } from '@/theme/tokens';
 import { FormError } from '@/ui/AuthHeader';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Grid } from '@/ui/Grid';
 import { PageHead } from '@/ui/PageHead';
 import { Panel, Screen } from '@/ui/Screen';
@@ -45,6 +49,7 @@ export default function Profil() {
       )}
       <Appearance />
       <SignOut />
+      <DeleteAccount />
     </Screen>
   );
 }
@@ -299,6 +304,69 @@ function SignOut() {
           }
         }}
       />
+      <Button label="Politique de confidentialité" variant="link" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/confidentialite')} />
     </View>
+  );
+}
+
+/** Suppression définitive du compte et de toutes ses données (exigée par l'App Store et Google Play). */
+function DeleteAccount() {
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    setPassword('');
+    setError(null);
+  };
+
+  async function confirm() {
+    if (!user) return;
+    if (!password) {
+      setError('Saisis ton mot de passe.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await deleteAccount(user, password);
+      // La session se ferme : l'app revient sur l'écran de connexion.
+    } catch (e) {
+      setError(authErrorMessage((e as { code?: string }).code));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel>
+      <Text variant="h2">Supprimer ton compte</Text>
+      <Text variant="small" tone="muted">
+        Tes collaborations, publications, paiements, événements et ton profil sont effacés définitivement. Pense à exporter tes factures avant.
+      </Text>
+      <Button label="Supprimer mon compte" variant="quiet" style={{ alignSelf: 'flex-start' }} onPress={() => setOpen(true)} />
+      <ConfirmDialog
+        visible={open}
+        title="Supprimer ton compte ?"
+        message="Cette action est définitive. Saisis ton mot de passe pour confirmer."
+        confirmLabel="Supprimer définitivement"
+        onConfirm={confirm}
+        onCancel={close}
+        busy={busy}>
+        <TextField
+          label="Mot de passe"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="current-password"
+          textContentType="password"
+          onSubmitEditing={confirm}
+        />
+        <FormError message={error} />
+      </ConfirmDialog>
+    </Panel>
   );
 }

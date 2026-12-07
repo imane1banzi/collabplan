@@ -69,6 +69,12 @@ export default function Inscription() {
           onSubmitEditing={submit}
         />
         <FormError message={error} />
+        <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Text variant="small" tone="muted">
+            En créant ton compte, tu acceptes la
+          </Text>
+          <Button label="politique de confidentialité" variant="link" onPress={() => router.push('/confidentialite')} />
+        </View>
         <Button label="Créer mon compte" onPress={submit} loading={loading} />
       </View>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>

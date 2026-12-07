@@ -73,6 +73,8 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Protected guard={!user}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
+        {/* Accessible connecté ou non (lien demandé par les stores). */}
+        <Stack.Screen name="confidentialite" />
       </Stack>
     </ThemeProvider>
   );

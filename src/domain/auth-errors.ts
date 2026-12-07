@@ -17,6 +17,10 @@ export function authErrorMessage(code: string | undefined): string {
       return 'Trop de tentatives. Réessaie dans quelques minutes.';
     case 'auth/network-request-failed':
       return 'Pas de connexion internet. Vérifie ton réseau.';
+    case 'auth/requires-recent-login':
+      return 'Pour ta sécurité, déconnecte-toi puis reconnecte-toi avant de réessayer.';
+    case 'unavailable':
+      return 'Pas de connexion internet. Vérifie ton réseau.';
     case 'auth/operation-not-allowed':
       return "La connexion par email n'est pas activée dans Firebase.";
     default:
